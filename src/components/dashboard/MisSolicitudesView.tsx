@@ -1,4 +1,3 @@
-import type { ApplicationReview } from '../../services/application.service'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from './Pagination'
@@ -10,7 +9,6 @@ import {
   IconArrowRight,
 } from './icons'
 import styles from './MisSolicitudesView.module.css'
-import { useLocaleFormat } from '../../utils/tz'
 
 // Status label keys — resolved via t() inside the component
 const STATUS_LABEL_KEYS: Record<LoanApplication['status'], string> = {
@@ -24,19 +22,6 @@ const STATUS_LABEL_KEYS: Record<LoanApplication['status'], string> = {
   defaulted:  'solicitudes.status.defaulted',
   rejected:   'solicitudes.status.rejected',
   cancelled:  'solicitudes.status.cancelled',
-}
-
-const STATUS_TONES: Record<LoanApplication['status'], 'green' | 'red' | 'purple' | 'blue' | 'amber'> = {
-  draft:      'purple',
-  submitted:  'blue',
-  signed:     'amber',
-  approved:   'green',
-  awaiting_return: 'amber',
-  paid_off:    'green',
-  disbursed:  'blue',      // teal — distinct from approved green
-  defaulted:  'red',
-  rejected:   'red',
-  cancelled:  'purple',
 }
 
 const STATUS_CFG = {
@@ -59,16 +44,13 @@ function fmtAmount(n: number) {
 function shortId(id: string) { return `JM-${id.slice(0, 6).toUpperCase()}` }
 
 interface Props {
-  reviews: ApplicationReview[]
   onDetalle: (app: LoanApplication) => void
 }
 
-export function MisSolicitudesView({ onDetalle, reviews }: Props) {
+export function MisSolicitudesView({ onDetalle }: Props) {
   const { t } = useTranslation()
-  const { fmtMonthShort } = useLocaleFormat()
   const [applications, setApplications] = useState<LoanApplication[]>([])
   const [loading, setLoading] = useState(true)
-  const [activePage, setActivePage] = useState(0)
   const [histPage,   setHistPage]   = useState(0)
 
   useEffect(() => {
@@ -77,12 +59,6 @@ export function MisSolicitudesView({ onDetalle, reviews }: Props) {
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
-
-  const active   = applications.filter(a => a.status === 'signed')
-
-  const ACTIVE_PER_PAGE  = 6
-  const activeTotal      = Math.ceil(active.length / ACTIVE_PER_PAGE)
-  const visibleActive    = active.slice(activePage * ACTIVE_PER_PAGE, (activePage + 1) * ACTIVE_PER_PAGE)
 
   const histAll          = applications.filter(a => a.status !== 'signed')
   const HIST_PER_PAGE    = 10
@@ -117,60 +93,6 @@ export function MisSolicitudesView({ onDetalle, reviews }: Props) {
           <span>{t('solicitudes.stat.disbursed')}</span>
         </div>
       </div>
-
-      {/* ── Active applications ── */}
-      {loading ? (
-        <div className={styles.sol_skeleton}>
-          <div className={styles.sol_skel_card} />
-          <div className={styles.sol_skel_card} />
-        </div>
-      ) : (
-        <section className={styles.sol_section}>
-          <h2 className={styles.section_title}>{t('solicitudes.active.title')}</h2>
-          {active.length === 0 && <p>{t('tracking.noLive')}</p>}
-          <div className={styles.historial_grid}>
-            {visibleActive.map(app => {
-              const review = reviews.find(r => r.id === app.id)
-              const tone = STATUS_TONES[app.status]
-              const cfg  = STATUS_CFG[app.status]
-              const dateLabel = fmtMonthShort(app.created_at).toUpperCase()
-              return (
-                <article
-                  key={app.id}
-                  className={styles.historial_card}
-                  onClick={() => onDetalle(app)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={e => e.key === 'Enter' && onDetalle(app)}
-                >
-                  <div className={styles.historial_card_top}>
-                    <span className={styles.historial_month}>{dateLabel}</span>
-                    <span
-                      className={`${styles.historial_status} ${
-                        tone === 'green'  ? styles.hs_green  :
-                        tone === 'red'    ? styles.hs_red    :
-                        tone === 'blue'   ? styles.hs_blue   :
-                        tone === 'amber'  ? styles.hs_amber  :
-                                           styles.hs_purple
-                      }`}
-                      style={{ color: cfg.color, background: cfg.bg }}
-                    >
-                      {review?.reviewer_id ? t('tracking.review') : review?.queue_position ? t('tracking.position', { count: review.queue_position }) : t('tracking.queue')}
-                    </span>
-                  </div>
-                  <strong className={styles.historial_name}>{t('solicitudes.loan.personal')}</strong>
-                  <span className={styles.historial_amount}>S/ {fmtAmount(Number(app.amount))}</span>
-                  <span className={styles.historial_note}>{t('loan.months', { count: app.term_months })} · {shortId(app.id)}</span>
-                  <div className={styles.historial_card_footer}>
-                    <span>{t('solicitudes.viewDetail')}</span>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-          <Pagination page={activePage} total={activeTotal} onChange={setActivePage} />
-        </section>
-      )}
 
       {/* ── All applications ── */}
       <section className={styles.sol_section}>

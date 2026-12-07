@@ -133,6 +133,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
     return () => { active = false; stop() }
   }, [user.id])
 
+  const liveReviews = reviews.filter(review => review.status === 'signed')
   const decisions = reviews.filter(r => r.reviewed_at && !seen.includes(r.id))
   const reviewsKey = reviews.filter(r => r.reviewed_at || r.status === 'awaiting_return' || r.status === 'paid_off').map(r => r.id + r.status).join(',')
   const latestStatus = reviews.find(r => r.id === activeApplication?.id)?.status
@@ -412,6 +413,28 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
           ))}
         </nav>
 
+        {liveReviews.length > 0 ? (
+          <section className={styles.sidebar_reviews} aria-label={t('solicitudes.active.title')}>
+            {liveReviews.map(review => (
+              <article className={styles.sidebar_review} key={review.id}>
+                <div className={styles.review_heading}>
+                  <strong>{t('solicitudes.loan.personal')}</strong>
+                  <small>JM-{review.id.slice(0, 6).toUpperCase()}</small>
+                </div>
+                <div className={styles.review_state} aria-live="polite">
+                  <b>{t(review.reviewer_id ? 'tracking.review' : 'tracking.queue')}</b>
+                  {reviewOffline ? <span>{t('review.offline')}</span> :
+                    !review.reviewer_id && review.queue_position != null &&
+                    <span className={styles.review_position}>{t('tracking.yourPosition')} <strong>{review.queue_position}</strong></span>}
+                </div>
+                <button type="button" onClick={() => {
+                  setActiveApplicationId(review.id)
+                  setActiveView('revision')
+                }}>{t('tracking.open')} <span aria-hidden="true">→</span></button>
+              </article>
+            ))}
+          </section>
+        ) : (
         <button
           type="button"
           className={`${styles.sidebar_cta} ${hasResumable ? styles.sidebar_cta_resume : ''}`}
@@ -429,6 +452,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             </>
           )}
         </button>
+        )}
       </aside>
 
       <div className={styles.content}>
@@ -537,7 +561,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             />
           )}
           {activeView === 'solicitudes' && (
-            <MisSolicitudesView reviews={reviews} key={reviews.map(r => r.id + r.status).join(',')}
+            <MisSolicitudesView key={reviews.map(r => r.id + r.status).join(',')}
               onDetalle={(app) => {
                 if (app.status === 'signed') { setActiveApplicationId(app.id); setActiveView('revision'); return }
                 setActiveApplication(app)
