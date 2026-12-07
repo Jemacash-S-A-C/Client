@@ -1,0 +1,16 @@
+.root { position: relative; }
+.bell { position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: white; color: #28543b; border: 1px solid #d9e7dc; cursor: pointer; }
+.bell svg { width: 1.6rem; height: 1.6rem; }
+.bell b { position: absolute; top: -.25rem; right: -.25rem; min-width: 1.25rem; padding: .1rem .2rem; background: #10723c; color: white; border-radius: 1rem; font-size: .75rem; }
+.panel { position: absolute; top: calc(100% + .6rem); right: 0; z-index: 25; width: min(26rem, calc(100vw - 2rem)); background: white; border: 1px solid #d9e7dc; border-radius: 1rem; box-shadow: 0 12px 36px #17382326; overflow: hidden; }
+.panel header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: 1rem; }
+.panel h2 { font-size: 1.05rem; }
+.panel header button { color: #106538; background: transparent; border: none; cursor: pointer; font-size: .85rem; }
+.panel ul { list-style: none; margin: 0; padding: 0; max-height: min(60vh, 28rem); overflow-y: auto; }
+.item { display: grid; width: 100%; text-align: left; gap: .35rem; padding: .9rem 1rem; color: #264133; background: white; border: none; border-top: 1px solid #e2eae4; cursor: pointer; }
+.item[data-unread="true"] { background: #eff8f1; box-shadow: inset 3px 0 #178044; }
+.item:hover, .bell:hover { background: #e6f2e8; }
+.item small, .empty { color: #53675b; }
+.item span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.empty { padding: .25rem 1rem 1.2rem; }
+@media (max-width: 520px) { .panel { left: 0; right: auto; } }

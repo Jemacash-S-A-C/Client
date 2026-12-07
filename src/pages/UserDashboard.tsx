@@ -1,7 +1,7 @@
 import { ReviewWaitingView } from '../components/dashboard/ReviewWaitingView'
 import { getApplication, getReviews, type ApplicationReview } from '../services/application.service'
 import { subscribeLive } from '../utils/live'
-import reviewStyles from '../components/dashboard/FirmaVerificacionView.module.css'
+import { ReviewNotifications } from '../components/dashboard/ReviewNotifications'
 import { type ReactElement, useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from './UserDashboard.module.css'
@@ -109,10 +109,6 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   const [reviews, setReviews] = useState<ApplicationReview[]>([])
   const [reviewConnected, setReviewConnected] = useState(false)
   const [reviewOffline, setReviewOffline] = useState(false)
-  const seenKey = 'jemacash.reviewNotices.' + user.id
-  const [seen, setSeen] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]') } catch { return [] }
-  })
   const onSubmitted = useCallback(() => {
     setResumableApp(null)
     setActiveView('revision')
@@ -134,7 +130,6 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   }, [user.id])
 
   const liveReviews = reviews.filter(review => review.status === 'signed')
-  const decisions = reviews.filter(r => r.reviewed_at && !seen.includes(r.id))
   const reviewsKey = reviews.filter(r => r.reviewed_at || r.status === 'awaiting_return' || r.status === 'paid_off').map(r => r.id + r.status).join(',')
   const latestStatus = reviews.find(r => r.id === activeApplication?.id)?.status
   useEffect(() => {
@@ -458,6 +453,10 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
       <div className={styles.content}>
         <header className={styles.topbar}>
           <div className={styles.topbar_actions}>
+            <ReviewNotifications key={user.id} userId={user.id} reviews={reviews} onView={id => {
+              setActiveApplicationId(id)
+              setActiveView('revision')
+            }} />
             <div className={styles.avatar_menu_wrap} ref={menuRef}>
               <button
                 type="button"
@@ -506,15 +505,6 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
         </header>
 
         <main className={styles.main}>
-          {decisions.map(r => <div key={r.id} role="status" className={reviewStyles.frm_success_time}>
-            <strong>JM-{r.id.slice(0, 6).toUpperCase()} · {r.status === 'rejected' ? t('review.rejected') : t('review.approved')}.</strong>
-            <span>{r.review_notes?.trim() || t(r.status === 'rejected' ? 'review.noReason' : 'review.noMessage')}</span>
-            <button type="button" onClick={() => {
-              const next = [...seen, r.id]
-              setSeen(next)
-              localStorage.setItem(seenKey, JSON.stringify(next))
-            }}>{t('review.dismiss')}</button>
-          </div>)}
           {mpReturnMsg && (
             <div
               role="alert"
