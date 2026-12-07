@@ -498,10 +498,6 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
                 setPostGuaranteeView('garantias')
                 setActiveView('registrar-garantia-tec')
               }}
-              onRegisterVeh={() => {
-                setPostGuaranteeView('garantias')
-                setActiveView('registrar-garantia-veh')
-              }}
             />
           )}
           {activeView === 'solicitar' && (

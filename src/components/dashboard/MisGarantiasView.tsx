@@ -144,16 +144,13 @@ function GuaranteeCard({ g }: { g: Guarantee }) {
 
 export function MisGarantiasView({
   onRegisterTec,
-  onRegisterVeh,
 }: {
   onRegisterTec: () => void
-  onRegisterVeh: () => void
 }) {
   const { t } = useTranslation()
   const [guarantees, setGuarantees] = useState<Guarantee[]>([])
   const [loading, setLoading] = useState(true)
   const [techPage, setTechPage] = useState(0)
-  const [vehPage,  setVehPage]  = useState(0)
 
   useEffect(() => {
     getGuarantees()
@@ -164,12 +161,9 @@ export function MisGarantiasView({
 
   const GAR_PER_PAGE   = 5
   const techGuarantees = guarantees.filter(g => g.type === 'tecnologia')
-  const vehGuarantees  = guarantees.filter(g => g.type === 'vehiculo')
 
   const techTotal       = Math.ceil(techGuarantees.length / GAR_PER_PAGE)
   const visibleTech     = techGuarantees.slice(techPage * GAR_PER_PAGE, (techPage + 1) * GAR_PER_PAGE)
-  const vehTotal        = Math.ceil(vehGuarantees.length / GAR_PER_PAGE)
-  const visibleVeh      = vehGuarantees.slice(vehPage * GAR_PER_PAGE, (vehPage + 1) * GAR_PER_PAGE)
 
   return (
     <div className={styles.gar_page}>
@@ -199,13 +193,6 @@ export function MisGarantiasView({
           <div>
             <strong>{techGuarantees.length}</strong>
             <span>{t('garantias.stat.tech')}</span>
-          </div>
-        </div>
-        <div className={`${styles.gar_stat_card} ${styles.gar_stat_card_disabled}`}>
-          <span className={styles.gar_stat_icon}><IconCar /></span>
-          <div>
-            <strong>—</strong>
-            <span>{t('garantias.stat.vehicles')}</span>
           </div>
         </div>
         <div className={styles.gar_stat_card}>
@@ -254,22 +241,6 @@ export function MisGarantiasView({
             <Pagination page={techPage} total={techTotal} onChange={setTechPage} />
           </>
         )}
-      </section>
-
-      {/* ── Vehículos section — deshabilitada ── */}
-      <section className={`${styles.gar_section} ${styles.gar_section_disabled}`}>
-        <div className={styles.gar_section_head}>
-          <div className={styles.gar_section_label}>
-            <span className={styles.gar_section_icon}><IconCar /></span>
-            <h2>{t('garantias.vehicles.title')}</h2>
-            <span className={styles.gar_soon_badge}>{t('garantias.vehicles.comingSoon')}</span>
-          </div>
-        </div>
-        <div className={styles.gar_soon_body}>
-          <span className={styles.gar_soon_icon}><IconCar /></span>
-          <strong>{t('garantias.vehicles.body')}</strong>
-          <p>{t('garantias.vehicles.desc')}</p>
-        </div>
       </section>
 
       {/* ── Info banner ── */}
