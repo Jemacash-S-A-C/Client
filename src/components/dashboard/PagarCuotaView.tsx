@@ -160,12 +160,11 @@ function OverdueBanner({ nextPaymentDate }: { nextPaymentDate: Date }) {
 
 interface MockFormProps {
   info: LoanPaymentInfo
-  userEmail: string
   onSuccess: (ref: string) => void
   onError: (msg: string) => void
 }
 
-function MockCardForm({ info, userEmail, onSuccess, onError }: MockFormProps) {
+function MockCardForm({ info, onSuccess, onError }: MockFormProps) {
   const { t } = useTranslation()
   const [cardNumber, setCardNumber] = useState('')
   const [expiry, setExpiry] = useState('')
@@ -453,7 +452,6 @@ export function PagarCuotaView({ info, userEmail, onBack, onSuccess }: Props) {
           {IS_MP_MOCK ? (
             <MockCardForm
               info={info}
-              userEmail={userEmail}
               onSuccess={handleMpSuccess}
               onError={handleMpError}
             />

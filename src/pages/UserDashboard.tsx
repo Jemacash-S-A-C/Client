@@ -535,7 +535,6 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             <ResumenView key={reviewsKey}
               firstName={firstName}
               onSolicitar={() => setActiveView('solicitar')}
-              onGarantias={() => setActiveView('garantias')}
               onPay={() => setActiveView('prestamos')}
               onResume={handleResume}
               onResumableChange={setResumableApp}

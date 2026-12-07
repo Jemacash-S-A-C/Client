@@ -11,6 +11,8 @@ import type { AiValuationResult, Guarantee, LoanApplication } from '../../types/
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+type ValuationSummary = Pick<AiValuationResult, 'condition_score' | 'market_value_pen' | 'resale_value_pen' | 'max_loan_pen'>
+
 type LogLine = { time: string; text: string; type: 'normal' | 'verified' | 'active'; tag?: string }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -44,7 +46,7 @@ export function AuditorTecnicoView({
   const [progress, setProgress] = useState(0)
   const [application, setApplication] = useState<LoanApplication | null>(null)
   const [guarantee, setGuarantee] = useState<Guarantee | null>(null)
-  const [aiResult, setAiResult] = useState<AiValuationResult | null>(null)
+  const [aiResult, setAiResult] = useState<ValuationSummary | null>(null)
   const [approving, setApproving] = useState(false)
 
   const terminalRef = useRef<HTMLDivElement>(null)
@@ -92,7 +94,7 @@ export function AuditorTecnicoView({
 
     let cancelled = false
 
-    async function run() {
+    async function run(id: string) {
       const add = (line: LogLine) => { if (!cancelled) appendLine.current(line) }
 
       await sleep(300)
@@ -104,7 +106,7 @@ export function AuditorTecnicoView({
       // Load application
       let app
       try {
-        app = await getApplication(applicationId)
+        app = await getApplication(id)
         if (!cancelled) setApplication(app)
       } catch {
         add({ time: nowTime(), text: 'Error al cargar la solicitud.', type: 'active' })
@@ -166,15 +168,11 @@ export function AuditorTecnicoView({
       if (g.ai_resale_value && g.device_category !== 'desktop') {
         await sleep(300)
         add({ time: nowTime(), text: 'Valuación IA previa encontrada. Recuperando resultados...', type: 'normal' })
-        const cached: AiValuationResult = {
+        const cached: ValuationSummary = {
           condition_score:      Number(g.ai_condition_score) || 7,
           market_value_pen:     Number(g.ai_market_value) || 0,
           resale_value_pen:     Number(g.ai_resale_value) || 0,
           max_loan_pen:         Math.min(MAX_LOAN_AMOUNT, Number(g.ai_max_loan) || 0),
-          depreciation_factors: g.ai_depreciation_factors ?? [],
-          confidence:           Number(g.ai_confidence) || 0.8,
-          reasoning:            g.ai_reasoning ?? '',
-          visual_condition:     g.ai_visual_condition ?? g.condition ?? '',
         }
         if (!cancelled) setAiResult(cached)
         await showResultLines(add, cached)
@@ -239,7 +237,7 @@ export function AuditorTecnicoView({
       if (!cancelled) setAiDone(true)
     }
 
-    async function showResultLines(add: (l: LogLine) => void, result: AiValuationResult) {
+    async function showResultLines(add: (l: LogLine) => void, result: ValuationSummary) {
       await sleep(300)
       add({ time: nowTime(), text: `Precio de mercado: S/ ${result.market_value_pen.toLocaleString('es-PE')}`, type: 'normal' })
       await sleep(500)
@@ -258,7 +256,7 @@ export function AuditorTecnicoView({
       add({ time: nowTime(), text: 'Análisis completado. Resultados listos.', type: 'verified', tag: 'LISTO' })
     }
 
-    run()
+    run(applicationId)
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applicationId])

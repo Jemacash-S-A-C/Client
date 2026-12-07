@@ -12,13 +12,6 @@ interface Props {
 
 // ── Content map ───────────────────────────────────────────────────────────────
 
-const TITLES: Record<LegalType, string> = {
-  terminos:   'Términos y Condiciones',
-  privacidad: 'Política de Privacidad',
-  regulacion: 'Regulación Bancaria',
-  soporte:    'Centro de Soporte',
-}
-
 function Terminos() {
   return (
     <div className={styles.content}>
@@ -269,7 +262,7 @@ function Soporte() {
   )
 }
 
-const CONTENT: Record<LegalType, () => JSX.Element> = {
+const CONTENT: Record<LegalType, () => React.JSX.Element> = {
   terminos:   Terminos,
   privacidad: Privacidad,
   regulacion: Regulacion,

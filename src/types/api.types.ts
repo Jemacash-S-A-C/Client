@@ -53,6 +53,12 @@ export type Evaluation = {
 }
 
 export type GuaranteeSpecs = {
+  is_reconditioned?: string
+  mileage?: string
+  fuel?: string
+  transmission?: string
+  engine?: string
+  color?: string
   processor?: string
   ram?: string
   storage?: string

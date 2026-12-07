@@ -40,7 +40,7 @@ interface ActivityItem {
   amount: string
   status: string
   tone:   ActivityTone
-  icon:   () => JSX.Element
+  icon:   () => React.JSX.Element
   date:   Date
 }
 
@@ -285,7 +285,6 @@ function Skeleton() {
 interface Props {
   firstName:          string
   onSolicitar?:       () => void
-  onGarantias?:       () => void
   onPay?:             () => void
   onResume?:          (app: LoanApplication) => void
   onResumableChange?: (app: LoanApplication | null) => void
@@ -293,7 +292,7 @@ interface Props {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function ResumenView({ firstName, onSolicitar, onGarantias, onPay, onResume, onResumableChange }: Props) {
+export function ResumenView({ firstName, onSolicitar, onPay, onResume, onResumableChange }: Props) {
   const { t } = useTranslation()
   const { fmtDayMonth, fmtShort } = useLocaleFormat()
   const [apps,        setApps]       = useState<LoanApplication[]>([])

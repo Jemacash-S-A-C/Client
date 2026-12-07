@@ -18,9 +18,6 @@ import {
   IconNfc,
   IconBank,
   IconWalletDigital,
-  IconTrash,
-  IconInfo,
-  IconPlus,
   IconRefresh,
   IconFingerprint,
   IconPhone,
@@ -72,6 +69,7 @@ function PerfilView({
 }) {
   const { t } = useTranslation()
   const { fmtMonthYear } = useLocaleFormat()
+  const [status, setStatus] = useState<TwoFaStatus | null>(null)
   const [profile, setProfile]       = useState<UserProfile | null>(null)
   const [fullName, setFullName]      = useState(user.displayName)
   const [phone, setPhone]            = useState(() => {
@@ -84,6 +82,7 @@ function PerfilView({
   const photoInputRef                = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
+    getTwoFaStatus().then(setStatus).catch(() => {})
     getMe().then((p) => {
       setProfile(p)
       setFullName(p.full_name)
@@ -315,7 +314,6 @@ function SeguridadView({ user }: { user: UserSession }) {
   const [toast,    setToast]    = useState<{ kind: ToastKind; msg: string } | null>(null)
 
   // 2FA status from backend
-  const [status, setStatus]         = useState<TwoFaStatus | null>(null)
 
   // TOTP
   const [appStep,   setAppStep]     = useState<TwofaAppStep>('idle')
@@ -337,7 +335,6 @@ function SeguridadView({ user }: { user: UserSession }) {
 
     getTwoFaStatus()
       .then((s) => {
-        setStatus(s)
         if (s.totp_enabled)       setAppStep('active')
         if (s.email_2fa_enabled)  {
           setEmailStep('active')
@@ -391,7 +388,6 @@ function SeguridadView({ user }: { user: UserSession }) {
     try {
       await totpVerify(appCode)
       setAppStep('active')
-      setStatus((s) => s ? { ...s, totp_enabled: true } : s)
       showToast('success', t('config.toast.totpLinked'))
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : t('config.error.saveError'))
@@ -404,7 +400,6 @@ function SeguridadView({ user }: { user: UserSession }) {
       await totpDisable()
       setAppStep('idle')
       setAppSetup(null)
-      setStatus((s) => s ? { ...s, totp_enabled: false } : s)
       showToast('success', t('config.toast.totpUnlinked'))
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : t('config.error.saveError'))
@@ -433,7 +428,6 @@ function SeguridadView({ user }: { user: UserSession }) {
     try {
       await emailOtpVerify(emailAddress, emailOtp)
       setEmailStep('active')
-      setStatus((s) => s ? { ...s, email_2fa_enabled: true, email_2fa_address: emailAddress } : s)
       showToast('success', t('config.toast.emailOtpActive'))
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : t('config.error.saveError'))
@@ -447,7 +441,6 @@ function SeguridadView({ user }: { user: UserSession }) {
       setEmailStep('idle')
       setEmailAddress('')
       setEmailOtp('')
-      setStatus((s) => s ? { ...s, email_2fa_enabled: false, email_2fa_address: null } : s)
       showToast('success', t('config.toast.emailOtpDisabled'))
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : t('config.error.saveError'))
@@ -707,7 +700,6 @@ function PreferenciasView() {
   const { t, i18n } = useTranslation()
   const [loading,    setLoading]    = useState(true)
   const [notifEmail, setNotifEmail] = useState(true)
-  const [currency,   setCurrency]   = useState('pen')
   // Initialize from i18n so the selector stays in sync after remounts
   const [language,   setLanguage]   = useState(() => i18n.language.split('-')[0] || 'es')
   // Init from global module so the selector shows the correct zone instantly on remount
@@ -719,7 +711,6 @@ function PreferenciasView() {
   useEffect(() => {
     getMe().then((p) => {
       setNotifEmail(p.notification_email)
-      setCurrency(p.pref_currency)
       // Don't override language or timezone — the global module (i18n / getAppTimezone)
       // already tracks the correct values and is used to initialize state above.
     }).catch(() => {}).finally(() => setLoading(false))
@@ -747,12 +738,6 @@ function PreferenciasView() {
     const next = !notifEmail
     setNotifEmail(next)
     save({ notification_email: next }, () => setNotifEmail(!next))
-  }
-
-  function handleCurrency(val: string) {
-    const prev = currency
-    setCurrency(val)
-    save({ pref_currency: val }, () => setCurrency(prev))
   }
 
   function handleLanguage(val: string) {
