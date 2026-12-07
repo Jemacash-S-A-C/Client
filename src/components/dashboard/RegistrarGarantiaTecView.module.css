@@ -1,5 +1,6 @@
 /* ── Page layout ──────────────────────────────────────────── */
 .reg_page {
+  container-type: inline-size;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -89,6 +90,17 @@
   flex-shrink: 0;
 }
 .reg_step_line_done { background: #0f7d3f; }
+
+@container (max-width: 850px) {
+  .reg_step_line { width: 20px; }
+  .reg_step_item { gap: .3rem; }
+}
+@container (max-width: 680px) {
+  .reg_stepper { padding: 1rem 0 0; }
+  .reg_step_lbl { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .reg_step_line { width: clamp(10px, 4cqw, 24px); }
+  .reg_nav_bar { padding-inline: .85rem; }
+}
 
 /* ── Main ─────────────────────────────────────────────────── */
 .reg_main {
@@ -828,77 +840,69 @@
 
 /* ── Device verification step ─────────────────────────── */
 
-.reg_verify_grid {
+.audit_platforms {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
 }
-
-@media (max-width: 480px) {
-  .reg_verify_grid { grid-template-columns: 1fr 1fr; }
-}
-
-.reg_verify_tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  background: #fff;
-  border: 1.5px solid #e5e7eb;
+.audit_platform, .audit_report, .audit_terminal {
+  border: 1px solid #dce5df;
   border-radius: 12px;
-  padding: 1rem 0.75rem;
-  text-align: center;
+  background: #fff;
 }
-
-.reg_verify_tile_icon {
-  font-size: 1.6rem;
-  line-height: 1;
+.audit_platform { padding: 1rem; display: grid; gap: 1rem; }
+.audit_platform[data-current="true"] { border-color: #90c9a4; background: #f6fbf7; }
+.audit_platform_head, .audit_report_head, .audit_status_text, .audit_specs dt {
+  display: flex; align-items: center; gap: .65rem;
 }
-
-.reg_verify_tile strong {
-  font-size: 0.85rem;
-  color: #1a221c;
-  font-weight: 700;
+.audit_platform_icon, .audit_seal {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 10px; color: #0f7d3f; background: #e5f3e9;
 }
-
-.reg_verify_coming {
-  font-size: 0.65rem;
-  font-weight: 700;
-  color: #6b7280;
-  background: #f3f4f6;
-  border-radius: 999px;
-  padding: 2px 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.audit_platform_icon svg, .audit_seal svg { width: 21px; height: 21px; }
+.audit_platform h3, .audit_report h3 { margin: 0; font-size: 1rem; color: #183926; }
+.audit_tag { margin-left: auto; color: #186439; font-size: .69rem; font-weight: 650; }
+.audit_download, .audit_check, .audit_terminal button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  border: 1px solid #b6ccbe; border-radius: 8px; background: #fff; color: #195933;
+  padding: .57rem .8rem; font: inherit; font-size: .81rem; font-weight: 600; cursor: pointer;
 }
-
-.reg_verify_download_btn {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #9ca3af;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 0.3rem 0.75rem;
-  cursor: not-allowed;
-  opacity: 0.7;
-  margin-top: 0.15rem;
-  width: 100%;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+.audit_download svg, .audit_check svg, .audit_status_text > svg, .audit_specs svg {
+  width: 17px; height: 17px; flex-shrink: 0;
 }
-
-.reg_verify_download_btn:not(:disabled) {
-  color: #0f7d3f;
-  background: #f0fdf4;
-  border-color: #86efac;
-  cursor: pointer;
-  opacity: 1;
+.audit_platform[data-current="true"] .audit_download:not(:disabled) { background: #0f7d3f; color: #fff; border-color: #0f7d3f; }
+.audit_download:hover:not(:disabled), .audit_check:hover:not(:disabled) { box-shadow: 0 0 0 2px #d4eadb; }
+.audit_download:disabled, .audit_check:disabled { background: #f1f5f2; border-color: #dee6df; color: #56665c; cursor: default; }
+.audit_status {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem; border-radius: 10px; background: #f5f7fa; color: #33475c;
 }
-
-.reg_verify_download_btn:not(:disabled):hover {
-  background: #dcfce7;
-  border-color: #4ade80;
+.audit_status[data-warning="true"] { color: #855016; background: #fff8eb; }
+.audit_status_text { align-items: flex-start; font-size: .85rem; }
+.audit_status_text > svg { margin-top: .12rem; }
+.audit_status p, .audit_report_head p, .audit_terminal p {
+  margin: .25rem 0 0; font-size: .81rem; line-height: 1.5;
+}
+.audit_check { flex-shrink: 0; }
+.audit_terminal { padding: 1rem; }
+.audit_terminal > div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
+.audit_terminal code { overflow-wrap: anywhere; font-size: .78rem; }
+.audit_report { overflow: hidden; }
+.audit_report_head { padding: 1rem 1.15rem; background: #eff9f1; border-bottom: 1px solid #d9ecdf; }
+.audit_report_head p { color: #466550; }
+.audit_seal { color: #fff; background: #0f7d3f; width: 40px; height: 40px; }
+.audit_specs { margin: 0; padding: .2rem 1.15rem; }
+.audit_specs > div { display: grid; grid-template-columns: minmax(9rem, 38%) 1fr; gap: 1rem; padding: .85rem 0; align-items: center; }
+.audit_specs > div + div { border-top: 1px solid #edf1ee; }
+.audit_specs dt { color: #52635a; font-size: .81rem; }
+.audit_specs svg { color: #698574; }
+.audit_specs dd { margin: 0; color: #1c3024; font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+@container (max-width: 560px) {
+  .audit_platforms { grid-template-columns: 1fr; }
+  .audit_status { align-items: stretch; flex-direction: column; }
+  .audit_specs > div { grid-template-columns: minmax(0, 42%) 1fr; gap: .6rem; }
+  .audit_specs dt { gap: .4rem; }
+  .audit_terminal > div { align-items: flex-start; flex-direction: column; }
 }
 
 .reg_bypass_btn {

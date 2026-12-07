@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { createDraftGuarantee, createGuarantee, confirmGuarantee, valuateDevice, updateGuaranteeAi, getGuarantee } from '../../services/guarantee.service'
 import type { AiValuationResult, GuaranteeSpecs } from '../../types/api.types'
 import { ApiError, getAccessToken } from '../../utils/api'
-import { IconShield, IconCheck } from './icons'
+import { IconShield, IconCheck, IconCpu, IconMemory, IconStorage, IconDownload, IconInfo, IconRefresh } from './icons'
 import {
   DEVICE_CATALOG, getYearRange, buildYearOptions,
   getProcessorGroups, RAM_BY_CATEGORY, STORAGE_BY_CATEGORY,
@@ -1112,186 +1112,77 @@ export function RegistrarGarantiaTecView({
 
   function renderHardwareAudit() {
     const components = [
-      ['CPU', auditedSpecs?.cpu_name],
-      ['GPU', auditedSpecs?.gpu_name],
-      ['RAM', auditedSpecs?.total_ram_gb && `${auditedSpecs.total_ram_gb} GB`],
-      ['Disco', auditedSpecs?.primary_disk_size_gb && `${auditedSpecs.primary_disk_size_gb} GB`],
-      ['Placa', auditedSpecs?.motherboard],
+      { label: t('regGar.audit.cpu'), value: auditedSpecs?.cpu_name, Icon: IconCpu },
+      { label: t('regGar.audit.gpu'), value: auditedSpecs?.gpu_name, Icon: IconDesktop },
+      { label: t('regGar.audit.ram'), value: auditedSpecs?.total_ram_gb && `${auditedSpecs.total_ram_gb} GB`, Icon: IconMemory },
+      { label: t('regGar.audit.disk'), value: auditedSpecs?.primary_disk_size_gb && `${auditedSpecs.primary_disk_size_gb} GB`, Icon: IconStorage },
+      { label: t('regGar.audit.board'), value: auditedSpecs?.motherboard, Icon: IconCpu },
+    ].filter(component => component.value)
+
+    if (auditVerified === 'verified') return (
+      <div className={styles.reg_step_body}>
+        <section className={styles.audit_report}>
+          <div className={styles.audit_report_head} role="status">
+            <span className={styles.audit_seal}><IconShield /></span>
+            <div><h3>{t('regGar.audit.complete')}</h3><p>{t('regGar.audit.next')}</p></div>
+          </div>
+          {components.length > 0 && <dl className={styles.audit_specs}>
+            {components.map(({ label, value, Icon }) => (
+              <div key={label}><dt><Icon />{label}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>}
+        </section>
+      </div>
+    )
+
+    const platforms = [
+      { id: 'windows', name: 'Windows', extension: '.exe', Icon: IconDesktop, download: handleDownloadAuditorSingle, downloaded: windowsDownloadedAt, cooldown: windowsCooldownRemaining },
+      { id: 'macos', name: 'macOS', extension: '.sh', Icon: IconLaptop, download: handleDownloadAuditorMac, downloaded: macDownloadedAt, cooldown: macCooldownRemaining },
     ]
-    return <div className={styles.reg_step_body}>
-      <p>{t('regGar.audit.instructions')}</p>
-        {/* ── Platform verification tiles ── */}
-        <div className={styles.reg_verify_grid}>
-          {/* Windows — functional for laptops and desktops */}
-          <div
-            className={styles.reg_verify_tile}
-            style={clientOS !== 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
-          >
-            <span className={styles.reg_verify_tile_icon}>⊞</span>
-            <strong>Windows</strong>
-            {clientOS === 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
-              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
-            )}
-            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
-              <>
-                {auditVerified === 'verified' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
-                ) : auditVerified === 'discrepancy' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
-                ) : (
-                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
-                )}
-                {auditVerified === 'discrepancy' && discrepancyNotes && (
-                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
-                    {discrepancyNotes}
-                  </p>
-                )}
-                {auditVerified !== 'verified' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleDownloadAuditorSingle}
-                      disabled={windowsCooldownRemaining > 0}
-                    >
-                      {windowsDownloadedAt
-                        ? (windowsCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(windowsCooldownRemaining)}` : 'Descargar de nuevo')
-                        : 'Descargar'}
-                    </button>
-                    {windowsDownloadedAt && windowsCooldownRemaining > 0 && (
-                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
-                        Podrás volver a descargarlo en {formatCooldown(windowsCooldownRemaining)}.
-                      </span>
-                    )}
-                    {draftGuaranteeId && (
-                      <button
-                        type="button"
-                        className={styles.reg_verify_download_btn}
-                        onClick={handleCheckAudit}
-                        disabled={checkingAudit}
-                        style={{ fontSize: '0.75rem', opacity: 0.85 }}
-                      >
-                        {checkingAudit ? 'Verificando...' : 'Ya ejecuté el auditor'}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <span className={styles.reg_verify_coming}>Próximamente</span>
-                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
-              </>
-            )}
-          </div>
-
-          {/* macOS — functional for laptops and desktops */}
-          <div
-            className={styles.reg_verify_tile}
-            style={clientOS !== 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
-          >
-            <span className={styles.reg_verify_tile_icon}></span>
-            <strong>macOS</strong>
-            {clientOS === 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
-              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
-            )}
-            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
-              <>
-                {auditVerified === 'verified' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
-                ) : auditVerified === 'discrepancy' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
-                ) : (
-                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
-                )}
-                {auditVerified === 'discrepancy' && discrepancyNotes && (
-                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
-                    {discrepancyNotes}
-                  </p>
-                )}
-                {auditVerified !== 'verified' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleDownloadAuditorMac}
-                      disabled={macCooldownRemaining > 0}
-                    >
-                      {macDownloadedAt
-                        ? (macCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(macCooldownRemaining)}` : 'Descargar de nuevo')
-                        : 'Descargar'}
-                    </button>
-                    {macDownloadedAt && macCooldownRemaining > 0 && (
-                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
-                        Podrás volver a descargarlo en {formatCooldown(macCooldownRemaining)}.
-                      </span>
-                    )}
-                    {macDownloadedAt && (
-                      <>
-                        <span style={{ fontSize: '0.7rem', color: '#0f7d3f', fontWeight: 600, textAlign: 'center' }}>
-                          ✓ Archivo descargado
-                        </span>
-                        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.6rem', fontSize: '0.68rem', color: '#374151', lineHeight: 1.6 }}>
-                          <p style={{ margin: '0 0 0.4rem', fontWeight: 600 }}>Cómo ejecutarlo:</p>
-                          <p style={{ margin: '0 0 0.25rem' }}>
-                            <strong>1.</strong> Abre <strong>Terminal</strong>
-                            <br />
-                            <span style={{ color: '#6b7280' }}>Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>⌘</kbd> + <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Espacio</kbd>, escribe <em>Terminal</em> y presiona Enter</span>
-                          </p>
-                          <p style={{ margin: '0 0 0.25rem' }}>
-                            <strong>2.</strong> Copia y pega este comando:
-                          </p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: '#1e293b', borderRadius: 6, padding: '0.35rem 0.5rem' }}>
-                            <code style={{ color: '#86efac', fontSize: '0.63rem', flex: 1, wordBreak: 'break-all', fontFamily: 'monospace' }}>
-                              bash ~/Downloads/Jemacash-Auditor.sh
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText('bash ~/Downloads/Jemacash-Auditor.sh').catch(() => {})
-                                setMacCopied(true)
-                                setTimeout(() => setMacCopied(false), 2000)
-                              }}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: macCopied ? '#86efac' : '#94a3b8', fontSize: '0.75rem', padding: '0 2px', flexShrink: 0 }}
-                              title="Copiar comando"
-                            >
-                              {macCopied ? '✓' : '⧉'}
-                            </button>
-                          </div>
-                          <p style={{ margin: '0.25rem 0 0' }}>
-                            <strong>3.</strong> Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Enter</kbd> y espera el mensaje de éxito
-                          </p>
-                        </div>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleCheckAudit}
-                      disabled={checkingAudit}
-                      style={{ fontSize: '0.75rem', opacity: 0.85 }}
-                    >
-                      {checkingAudit ? 'Verificando...' : 'Ya lo ejecuté'}
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <span className={styles.reg_verify_coming}>Próximamente</span>
-                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
-              </>
-            )}
-          </div>
-
+    const macCommand = 'bash ~/Downloads/Jemacash-Auditor.sh'
+    return (
+      <div className={styles.reg_step_body}>
+        <p className={styles.reg_step_desc}>{t('regGar.audit.instructions')}</p>
+        <div className={styles.audit_platforms}>
+          {platforms.map(({ id, name, extension, Icon, download, downloaded, cooldown }) => (
+            <section key={id} className={styles.audit_platform} data-current={clientOS === id}>
+              <div className={styles.audit_platform_head}>
+                <span className={styles.audit_platform_icon}><Icon /></span>
+                <h3>{name}</h3>
+                {clientOS === id && <span className={styles.audit_tag}>{t('regGar.audit.yourOS')}</span>}
+              </div>
+              <button type="button" className={styles.audit_download} onClick={download} disabled={cooldown > 0}>
+                <IconDownload />
+                {cooldown > 0 ? t('regGar.audit.retryIn', { time: formatCooldown(cooldown) })
+                  : downloaded ? t('regGar.audit.redownload') : t('regGar.audit.download', { extension })}
+              </button>
+            </section>
+          ))}
         </div>
-      {auditNotice && <p role="status">{auditNotice}</p>}
-      {auditVerified === 'verified' && auditedSpecs && <dl>
-        {components.filter(([, value]) => value).map(([label, value]) => (
-          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-        ))}
-      </dl>}
-    </div>
+        {macDownloadedAt && <div className={styles.audit_terminal}>
+          <p>{t('regGar.audit.terminal')}</p>
+          <div><code>{macCommand}</code><button type="button" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(macCommand)
+              setMacCopied(true)
+              setTimeout(() => setMacCopied(false), 2000)
+            } catch { setAuditNotice(t('regGar.audit.copyManually')) }
+          }}>{t(macCopied ? 'regGar.audit.copied' : 'regGar.audit.copy')}</button></div>
+        </div>}
+        {draftGuaranteeId && <div className={styles.audit_status} data-warning={auditVerified === 'discrepancy'}>
+          <div className={styles.audit_status_text} role="status">
+            {auditVerified === 'discrepancy' ? <IconAlert /> : <IconInfo />}
+            <div><strong>{t(auditVerified === 'discrepancy' ? 'regGar.audit.mismatch' : 'regGar.audit.awaiting')}</strong>
+              <p>{auditNotice || discrepancyNotes || t('regGar.audit.afterRun')}</p>
+            </div>
+          </div>
+          <button type="button" className={styles.audit_check} onClick={handleCheckAudit} disabled={checkingAudit}>
+            <IconRefresh />{t(checkingAudit ? 'regGar.audit.checking' : 'regGar.audit.check')}
+          </button>
+        </div>}
+        {!draftGuaranteeId && auditNotice && <p className={styles.reg_warn_box} role="status">{auditNotice}</p>}
+      </div>
+    )
   }
 
   function renderValuation() {
