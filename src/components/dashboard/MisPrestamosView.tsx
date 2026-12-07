@@ -155,7 +155,7 @@ export function MisPrestamosView({ onPay, refreshKey = 0 }: Props) {
         const all = await getApplications()
         if (cancelled) return
 
-        const approvedApps = all.filter((a) => a.status === 'disbursed')
+        const approvedApps = all.filter(a => a.status === 'disbursed' || a.status === 'paid_off')
 
         // Fetch evaluations and payments in parallel — only for approved loans
         const [evals, paymentLists] = await Promise.all([
@@ -188,7 +188,7 @@ export function MisPrestamosView({ onPay, refreshKey = 0 }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey])
 
-  const activeLoans = loans
+  const activeLoans = loans.filter(loan => loan.app.status === 'disbursed')
 
   // Pagination
   const LOANS_PER_PAGE = 4

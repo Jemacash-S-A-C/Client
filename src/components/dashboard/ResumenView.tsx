@@ -47,6 +47,7 @@ interface ActivityItem {
 // ── Derived helpers ───────────────────────────────────────────────────────────
 
 const APP_STATUS_MAP: Record<string, { titleKey: string; tone: ActivityTone }> = {
+  paid_off: { titleKey: 'loan.finishedTitle', tone: 'green' },
   disbursed: { titleKey: 'activity.loanDisbursed',  tone: 'green'  },
   defaulted: { titleKey: 'activity.loanDefaulted',  tone: 'rose'   },
   approved:  { titleKey: 'activity.loanApproved',   tone: 'green'  },
@@ -73,7 +74,8 @@ function buildActivityFeed(
       : app.status
     const info = APP_STATUS_MAP[effectiveStatus]
     if (!info) continue
-    const statusText = app.status === 'disbursed'  ? t('activity.status.disbursed')
+    const statusText = app.status === 'paid_off' ? t('loan.finished')
+      : app.status === 'disbursed'  ? t('activity.status.disbursed')
       : app.status === 'defaulted' ? t('activity.status.defaulted')
       : app.status === 'approved'  ? t('activity.status.approved')
       : effectiveStatus === 'tasacion' ? t('activity.status.tasacion')
@@ -84,12 +86,12 @@ function buildActivityFeed(
     items.push({
       key:    `app-${app.id}`,
       title:  t(info.titleKey),
-      meta:   `${fmtShort(app.created_at)} • ${shortId(app.id)}`,
+      meta:   `${fmtShort(app.paid_off_at ?? app.created_at)} • ${shortId(app.id)}`,
       amount: `S/ ${fmt(Number(app.amount))}`,
       status: statusText,
       tone:   info.tone,
       icon:   IconLoan,
-      date:   new Date(app.created_at),
+      date:   new Date(app.paid_off_at ?? app.created_at),
     })
   }
 

@@ -134,7 +134,10 @@
 .page {
   display: grid;
   gap: 1.5rem;
-  padding: 0.35rem 0 1.4rem;
+  box-sizing: border-box;
+  width: min(100%, 74rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.25rem) clamp(1rem, 3vw, 2rem) 3rem;
 }
 
 /* ── Header ── */
@@ -188,7 +191,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.55fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
   gap: 1.4rem;
   align-items: start;
 }
@@ -300,7 +303,7 @@
 
 .summary_meta {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr minmax(0, 2fr);
   gap: 0.9rem;
   padding-top: 0.95rem;
   border-top: 1px solid rgba(71, 88, 76, 0.1);
@@ -330,6 +333,7 @@
 }
 
 .mono {
+  overflow-wrap: anywhere;
 
   font-size: 0.82rem !important;
   letter-spacing: 0.04em;
@@ -941,12 +945,47 @@
 
 /* ─── Responsive ─────────────────────────────────────────────────────────── */
 
-@media (max-width: 960px) {
+.balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .9rem 1rem;
+  background: #edf7ef;
+  color: #155e36;
+  border-radius: .75rem;
+}
+.balance strong { font-size: 1.35rem; }
+.document_drawer {
+  min-width: 0;
+  background: white;
+  border: 1px solid #dee8df;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.document_drawer summary {
+  padding: 1rem 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.document_drawer summary span {
+  margin-left: .65rem;
+  font-size: .8rem;
+  color: #47614f;
+}
+.document_drawer .docs_card { border: 0; border-radius: 0; box-shadow: none; }
+.col_main, .col_aside { min-width: 0; }
+.summary_card, .timeline_card, .guarantee_card, .finance_card, .payments_list {
+  box-shadow: 0 3px 12px rgba(32, 61, 43, .05);
+  border-radius: 1rem;
+}
+@media (max-width: 760px) {
   .layout {
     grid-template-columns: 1fr;
   }
 
   .col_aside {
+    grid-row: 1;
     position: static;
   }
 
@@ -974,8 +1013,7 @@
   }
 
   .page_header {
-    align-items: flex-start;
-    flex-direction: column;
+    align-items: center;
   }
 
   .summary_card,

@@ -45,6 +45,7 @@ const STATUS_CFG_KEYS = {
   submitted:  { labelKey: 'detalle.status.submitted',  color: '#2563eb', bg: '#dbeafe' },
   signed:     { labelKey: 'detalle.status.signed',     color: '#b45309', bg: '#fef3c7' },
   approved:   { labelKey: 'detalle.status.approved',   color: '#0a6b34', bg: '#d9f0da' },
+  paid_off:   { labelKey: 'loan.finished', color: '#355544', bg: '#e6efe9' },
   disbursed:  { labelKey: 'detalle.status.disbursed',  color: '#0f7d3f', bg: '#d9f0da' },
   defaulted:  { labelKey: 'detalle.status.defaulted',  color: '#7f1d1d', bg: '#fee2e2' },
   rejected:   { labelKey: 'detalle.status.rejected',   color: '#dc2626', bg: '#fef2f2' },
@@ -65,7 +66,8 @@ function buildTimeline(
   fmtLong: (d: Date | string) => string,
 ): TimelineStep[] {
   const created = fmtLong(app.created_at)
-  const updated = fmtLong(app.updated_at ?? app.created_at)
+  const approved = fmtLong(app.reviewed_at ?? app.disbursed_at ?? app.updated_at)
+  const disbursed = fmtLong(app.disbursed_at ?? app.updated_at)
 
   // 3-step timeline — the loan flow (documents → valuation → signing) is fully
   // automated and completes within minutes, so it's folded into "Enviada".
@@ -73,7 +75,7 @@ function buildTimeline(
   // 1 Aprobada              → active on signed/approved; done on disbursed/defaulted; rejected on rejected
   // 2 Recogida y desembolso → done on disbursed/defaulted
 
-  const submittedPlus = (['submitted','signed','approved','disbursed','defaulted','rejected'] as LoanApplication['status'][])
+  const submittedPlus = (['submitted','signed','approved','disbursed','paid_off','defaulted','rejected'] as LoanApplication['status'][])
 
   return [
     {
@@ -83,12 +85,12 @@ function buildTimeline(
     },
     {
       labelKey: 'detalle.timeline.aprobada',
-      date:  (['approved','disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? updated
+      date:  (['approved','disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+        ? approved
         : tPending,
       state: app.status === 'rejected'
         ? 'rejected'
-        : (['disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
+        : (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? 'done'
         : app.status === 'approved'
         ? 'active'
@@ -96,10 +98,10 @@ function buildTimeline(
     },
     {
       labelKey: 'detalle.timeline.desembolso',
-      date:  (['disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? updated
+      date:  (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+        ? disbursed
         : tPending,
-      state: (['disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
+      state: (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? 'done'
         : 'pending',
     },
@@ -186,10 +188,11 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
       setAppDocs(docs)
     }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [app.id])
+  }, [app.id, app.status])
 
   const statusCfgKey = STATUS_CFG_KEYS[app.status] ?? STATUS_CFG_KEYS.submitted
   const timeline     = buildTimeline(app, t('detalle.timeline.pending'), fmtLong)
+  if (app.paid_off_at) timeline.push({ labelKey: 'loan.finished', date: fmtLong(app.paid_off_at), state: 'done' })
   const guarantee    = app.guarantee ?? null
 
   const loanAmount  = evaluation?.approved_amount != null
@@ -198,7 +201,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
 
   const cuota      = calcCuota(loanAmount, app.term_months, applicationRate(app))
   const totalCost  = cuota * app.term_months
-  const hasFinance = ['signed','approved','disbursed','defaulted'].includes(app.status)
+  const hasFinance = ['signed','approved','disbursed','paid_off','defaulted'].includes(app.status)
 
   async function handleConfirmAction() {
     if (confirmAction === 'disburse') {
@@ -227,33 +230,32 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
         </span>
       </div>
 
+      <div className={styles.summary_card}>
+        <div className={styles.summary_top}>
+          <div className={styles.summary_icon_wrap}>
+            <IconDocument />
+          </div>
+          <div className={styles.summary_identity}>
+            <strong>{t('detalle.loanPersonal')}</strong>
+            <span>{shortId(app.id)}</span>
+          </div>
+          <div className={styles.summary_amount_block}>
+            <span>{t('detalle.requestedAmount')}</span>
+            <strong>S/ {fmt(Number(app.amount))}</strong>
+          </div>
+        </div>
+
+        <div className={styles.summary_meta}>
+          <div><span>{t('detalle.term')}</span><strong>{t('loan.months', { count: app.term_months })}</strong></div>
+          <div><span>{t('detalle.created')}</span><strong>{fmtShort(app.created_at)}</strong></div>
+          <div><span>{t('detalle.fullId')}</span><strong className={styles.mono}>{app.id}</strong></div>
+        </div>
+      </div>
+
       <div className={styles.layout}>
 
         {/* ══ Left column ══════════════════════════════════════════════════ */}
         <div className={styles.col_main}>
-
-          {/* ── Loan summary card ── */}
-          <div className={styles.summary_card}>
-            <div className={styles.summary_top}>
-              <div className={styles.summary_icon_wrap}>
-                <IconDocument />
-              </div>
-              <div className={styles.summary_identity}>
-                <strong>{t('detalle.loanPersonal')}</strong>
-                <span>{shortId(app.id)}</span>
-              </div>
-              <div className={styles.summary_amount_block}>
-                <span>{t('detalle.requestedAmount')}</span>
-                <strong>S/ {fmt(Number(app.amount))}</strong>
-              </div>
-            </div>
-
-            <div className={styles.summary_meta}>
-              <div><span>{t('detalle.term')}</span><strong>{t('loan.months', { count: app.term_months })}</strong></div>
-              <div><span>{t('detalle.created')}</span><strong>{fmtShort(app.created_at)}</strong></div>
-              <div><span>{t('detalle.fullId')}</span><strong className={styles.mono}>{app.id.slice(0, 16).toUpperCase()}…</strong></div>
-            </div>
-          </div>
 
           {/* ── Timeline ── */}
           <div className={styles.section}>
@@ -282,7 +284,27 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
             </div>
           </div>
 
-          {/* ── Guarantee ── */}
+          {payments.length > 0 && (
+            <div className={styles.section}>
+              <h2 className={styles.section_title}>{t('detalle.payments.title')}</h2>
+              <div className={styles.payments_list}>
+                {payments.map(p => (
+                  <div key={p.id} className={styles.payment_row}>
+                    <span className={styles.payment_dot} />
+                    <div className={styles.payment_info}>
+                      <strong>Cuota {p.cuota_number} · {p.payment_method.toUpperCase()}</strong>
+                      <span>{fmtShort(p.created_at)}</span>
+                    </div>
+                    <div className={styles.payment_right}>
+                      <strong>S/ {fmt(Number(p.amount))}</strong>
+                      <span className={styles.payment_ref}>{p.reference_number}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {guarantee && (
             <div className={styles.section}>
               <h2 className={styles.section_title}>{t('detalle.guarantee.title')}</h2>
@@ -316,8 +338,8 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
           )}
 
           {/* ── Documents ── */}
-          <div className={styles.section}>
-            <h2 className={styles.section_title}>Documentos de la solicitud</h2>
+          <details className={styles.document_drawer}>
+            <summary>{t('loan.documents')}{!loading && <span>{appDocs.length}</span>}</summary>
             {loading ? (
               <div className={styles.docs_skeleton} />
             ) : (
@@ -381,29 +403,8 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
                 })}
               </div>
             )}
-          </div>
+          </details>
 
-          {/* ── Payment history ── */}
-          {payments.length > 0 && (
-            <div className={styles.section}>
-              <h2 className={styles.section_title}>{t('detalle.payments.title')}</h2>
-              <div className={styles.payments_list}>
-                {payments.map(p => (
-                  <div key={p.id} className={styles.payment_row}>
-                    <span className={styles.payment_dot} />
-                    <div className={styles.payment_info}>
-                      <strong>Cuota {p.cuota_number} · {p.payment_method.toUpperCase()}</strong>
-                      <span>{fmtShort(p.created_at)}</span>
-                    </div>
-                    <div className={styles.payment_right}>
-                      <strong>S/ {fmt(Number(p.amount))}</strong>
-                      <span className={styles.payment_ref}>{p.reference_number}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
         </div>
 
@@ -421,6 +422,9 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
               <div className={styles.finance_skeleton} />
             ) : (
               <div className={styles.finance_rows}>
+                {app.balance != null && ['paid_off', 'disbursed', 'defaulted'].includes(app.status) && (
+                  <div className={styles.balance}><span>{t('loan.balance')}</span><strong>S/ {fmt(app.balance)}</strong></div>
+                )}
                 <div className={styles.finance_row}>
                   <span>{hasFinance ? t('detalle.finance.amountApproved') : t('detalle.finance.amountRequested')}</span>
                   <strong>S/ {fmt(loanAmount)}</strong>
@@ -447,7 +451,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
           </div>
 
           {/* ── Action button ── */}
-          <div className={styles.action_card}>
+          {app.status !== 'paid_off' && <div className={styles.action_card}>
             {app.status === 'submitted' && onContinue && (
               <>
                 <p className={styles.action_hint}>{t('detalle.action.submittedHint')}</p>
@@ -520,7 +524,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
                 </button>
               </>
             )}
-          </div>
+          </div>}
 
           {/* ── Security seal ── */}
           <div className={styles.security_seal}>

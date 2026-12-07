@@ -1,4 +1,4 @@
-import { getReviews, type ApplicationReview } from '../services/application.service'
+import { getApplication, getReviews, type ApplicationReview } from '../services/application.service'
 import { subscribeLive } from '../utils/live'
 import reviewStyles from '../components/dashboard/FirmaVerificacionView.module.css'
 import { type ReactElement, useState, useRef, useEffect, useCallback } from 'react'
@@ -132,7 +132,16 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   }, [user.id])
 
   const decisions = reviews.filter(r => r.reviewed_at && !seen.includes(r.id))
-  const reviewsKey = reviews.filter(r => r.reviewed_at).map(r => r.id + r.status).join(',')
+  const reviewsKey = reviews.filter(r => r.reviewed_at || r.status === 'paid_off').map(r => r.id + r.status).join(',')
+  const latestStatus = reviews.find(r => r.id === activeApplication?.id)?.status
+  useEffect(() => {
+    if (activeView !== 'detalle-solicitud' || latestStatus !== 'paid_off' || !activeApplication || activeApplication.status === latestStatus) return
+    let active = true
+    getApplication(activeApplication.id).then(app => {
+      if (active) setActiveApplication({ ...activeApplication, ...app })
+    }).catch(() => {})
+    return () => { active = false }
+  }, [activeApplication, activeView, latestStatus])
   const firstName = user.displayName.split(' ')[0] ?? user.displayName
 
   useEffect(() => {
