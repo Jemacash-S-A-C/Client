@@ -1,5 +1,5 @@
 export const MAX_LOAN_AMOUNT = 5000
-export const CURRENT_MONTHLY_RATE = 0.05
+export const CURRENT_MONTHLY_RATE = 0.035
 
 export function applicationRate(app: { monthly_rate_bps?: number }) {
   return (app.monthly_rate_bps ?? 125) / 10000
