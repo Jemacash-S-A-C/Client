@@ -196,6 +196,7 @@ export function AuditorTecnicoView({
         const photos = await prepareValuationPhotos(g.photo_urls ?? [])
 
         const result = await valuateDevice({
+          guarantee_id: g.id,
           device_category:  g.device_category ?? 'laptop',
           brand:            g.brand ?? '',
           model:            g.model ?? '',

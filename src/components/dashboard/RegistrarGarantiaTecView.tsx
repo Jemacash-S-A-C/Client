@@ -230,16 +230,8 @@ export function RegistrarGarantiaTecView({
   if (_initDraftRef.current === undefined) _initDraftRef.current = loadFormDraft()
   const _d = _initDraftRef.current
 
-  const [step, setStep] = useState<number>(typeof _d?.step === 'number' ? _d.step as number : 0)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-
-  const STEPS = [
-    t('regGar.step.device'),
-    t('regGar.step.specs'),
-    t('regGar.step.photos'),
-    t('regGar.step.valuation'),
-  ]
 
   const [s1, setS1] = useState<Step1>((_d?.s1 as Step1 | undefined) ?? {
     device_category: '',
@@ -252,6 +244,18 @@ export function RegistrarGarantiaTecView({
     imei: '',
     is_reconditioned: false,
   })
+
+  const requiresAudit = s1.device_category === 'laptop' || s1.device_category === 'desktop'
+  const finalStep = requiresAudit ? 4 : 3
+  const [step, setStep] = useState(() => typeof _d?.step === 'number'
+    ? Math.max(0, Math.min(finalStep, Math.trunc(_d.step))) : 0)
+  const STEPS = [
+    t('regGar.step.device'),
+    t('regGar.step.specs'),
+    t('regGar.step.photos'),
+    ...(requiresAudit ? [t('regGar.step.audit')] : []),
+    t('regGar.step.valuation'),
+  ]
 
   const [s2, setS2] = useState<Step2>((_d?.s2 as Step2 | undefined) ?? {
     condition: '',
@@ -273,13 +277,11 @@ export function RegistrarGarantiaTecView({
 
   type AiState = 'idle' | 'running' | 'done' | 'failed'
   // Restore AI result from draft; never restore 'running' (user must re-trigger)
-  const _restoredAiResult = (_d?.aiResult as AiValuationResult | undefined) ?? null
+  const _restoredAiResult = requiresAudit && _d?.auditFirst !== true ? null : (_d?.aiResult as AiValuationResult | undefined) ?? null
   const [aiState, setAiState]   = useState<AiState>(_restoredAiResult ? 'done' : 'idle')
   const [aiError, setAiError] = useState('')
   const [aiResult, setAiResult] = useState<AiValuationResult | null>(_restoredAiResult)
   const aiRef = useRef<{ cancelled: boolean; started: boolean }>({ cancelled: false, started: false })
-  /** true when AI result came from localStorage → skip re-running on step 3 entry */
-  const aiRestoredRef = useRef(_restoredAiResult !== null)
   /** Specs snapshot used for the last successful valuation. Lets us reuse the
    *  cached result when nothing relevant changed, and detect when it did. */
   const [valuatedKey, setValuatedKey] = useState<string | null>(
@@ -297,6 +299,7 @@ export function RegistrarGarantiaTecView({
       ? _d!.auditVerified as typeof _auditValues[number]
       : 'none'
   )
+  const [auditNotice, setAuditNotice] = useState('')
   const [checkingAudit, setCheckingAudit]     = useState(false)
   const [discrepancyNotes, setDiscrepancyNotes] = useState<string | null>(
     typeof _d?.discrepancyNotes === 'string' ? _d.discrepancyNotes : null
@@ -322,8 +325,25 @@ export function RegistrarGarantiaTecView({
   const [macCopied, setMacCopied]         = useState(false)
   const [cooldownNow, setCooldownNow]      = useState(() => Date.now())
   const clientOS = useMemo(() => detectOS(), [])
-  /** true when AI data was already saved to the draft guarantee during a previous visit */
-  const aiSavedRef = useRef(_restoredAiResult !== null && typeof _d?.draftGuaranteeId === 'string')
+
+  const declaration = JSON.stringify([s1, s2])
+  const previousDeclaration = useRef(declaration)
+  const creatingDraft = useRef<ReturnType<typeof createDraftGuarantee> | null>(null)
+  useEffect(() => {
+    if (declaration === previousDeclaration.current) return
+    previousDeclaration.current = declaration
+    creatingDraft.current = null
+    setDraftGuaranteeId(null)
+    setAuditVerified('none')
+    setAuditedSpecs(null)
+    setAuditNotice('')
+    setDiscrepancyNotes(null)
+    setWindowsDownloadedAt(null)
+    setMacDownloadedAt(null)
+    setAiResult(null)
+    setAiState('idle')
+    setAiVerified(false)
+  }, [declaration])
 
   const now = cooldownNow
   const getCooldownRemaining = (downloadedAt: number | null) => {
@@ -358,6 +378,7 @@ export function RegistrarGarantiaTecView({
       .sort()
       .join('|')
     return JSON.stringify({
+      audit: requiresAudit ? [draftGuaranteeId, auditedSpecs?.audit_completed_at] : undefined,
       category:      s1.device_category,
       brand:         effectiveBrand(s1),
       model:         effectiveModel(s1),
@@ -383,6 +404,7 @@ export function RegistrarGarantiaTecView({
       const procLabel = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom.trim() : s2.processor
 
       const result = await valuateDevice({
+        guarantee_id:     requiresAudit ? draftGuaranteeId ?? undefined : undefined,
         device_category:  s1.device_category,
         brand:            effectiveBrand(s1),
         model:            effectiveModel(s1),
@@ -398,6 +420,7 @@ export function RegistrarGarantiaTecView({
       })
 
       if (!attempt.cancelled && aiRef.current === attempt) {
+        setAiVerified(requiresAudit && result.device_match_valid)
         setAiResult(result)
         setAiState('done')
         setValuatedKey(keyAtStart)
@@ -415,86 +438,20 @@ export function RegistrarGarantiaTecView({
     setAiState('running')
     setAiResult(null)
     setAiVerified(false)
-    aiSavedRef.current = false
     runValuation()
   }
 
-  /** Re-runs the valuation using the REAL hardware the auditor detected, producing
-   *  the verified (binding) value. Keeps the preliminary value if it fails. */
-  async function revaluateWithAudit(fresh: Awaited<ReturnType<typeof getGuarantee>>) {
-    try {
-      const cat       = s1.device_category as DeviceCategory
-      const photos = await prepareValuationPhotos(PHOTO_SLOTS.map(slot => s3.photos.get(slot.id)).filter((url): url is string => Boolean(url)))
-      const declaredProc = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom.trim() : s2.processor
-      const result = await valuateDevice({
-        device_category:  s1.device_category,
-        brand:            fresh.brand || effectiveBrand(s1),
-        model:            fresh.model || effectiveModel(s1),
-        manufacture_year: fresh.manufacture_year || s1.manufacture_year,
-        processor:        fresh.specs?.cpu_name || declaredProc,
-        gpu_name:         fresh.specs?.gpu_name || (s1.device_category === 'desktop' ? s2.gpu_name?.trim() : undefined),
-        ram:              fresh.specs?.total_ram_gb ? `${fresh.specs.total_ram_gb}GB` : s2.ram,
-        storage:          fresh.specs?.primary_disk_size_gb ? `${fresh.specs.primary_disk_size_gb}GB` : s2.storage,
-        battery_health:   CATEGORY_HAS_BATTERY[cat] ? s2.battery_health : undefined,
-        condition:        s2.condition,
-        is_reconditioned: s1.is_reconditioned,
-        photos,
-      })
-      setAiResult(result)
-      setAiState('done')
-      setAiVerified(result.device_match_valid)
-      setValuatedKey(computeSpecsKey())
-      aiSavedRef.current = false // re-save: persist the verified valuation to the draft
-    } catch {
-      /* keep the preliminary valuation if the re-valuation fails */
-    }
-  }
-
-  // Run the AI valuation the first time step 3 is reached. On later entries the
-  // cached result is reused — we NEVER auto-re-run. If the user changed specs,
-  // the result is flagged stale in the UI and they re-evaluate explicitly.
   useEffect(() => {
-    if (step !== 3) {
-      // Leaving step 3 — cancel any in-flight run but KEEP the cached result,
-      // draft and audit state so coming back doesn't trigger a re-valuation.
-      aiRef.current.cancelled = true
-      aiRef.current.started   = false
+    if (step !== finalStep) return
+    if (requiresAudit && (!draftGuaranteeId || auditVerified !== 'verified')) {
+      setStep(3)
       return
     }
-    if (aiRef.current.started) return
-    aiRef.current = { cancelled: false, started: true }
-
-    if (aiRestoredRef.current) {
-      // Restored from localStorage — keep it, don't re-run.
-      aiRestoredRef.current = false
-      return
-    }
-    if (aiResult) {
-      // Already valuated this session — reuse it (stale specs are handled in the UI).
-      return
-    }
-    // First valuation for this device.
-    setAiState('running')
-    runValuation()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step])
-
-  // Auto-save AI result once a draft guarantee exists
-  useEffect(() => {
-    if (!draftGuaranteeId || !aiResult || aiSavedRef.current) return
-    aiSavedRef.current = true
-    updateGuaranteeAi(draftGuaranteeId, {
-      ai_market_value:         aiResult.market_value_pen,
-      ai_resale_value:         aiResult.resale_value_pen,
-      ai_max_loan:             aiResult.max_loan_pen,
-      ai_condition_score:      aiResult.condition_score,
-      ai_depreciation_factors: aiResult.depreciation_factors,
-      ai_confidence:           aiResult.confidence,
-      ai_reasoning:            aiResult.reasoning,
-      ai_visual_condition:     aiResult.visual_condition,
-    }).catch(() => { /* non-critical */ })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftGuaranteeId, aiResult])
+    if (aiResult && valuatedKey === computeSpecsKey()) return
+    handleRetryAi()
+    return () => { aiRef.current.cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, finalStep, draftGuaranteeId, auditVerified])
 
   // Persist form draft to localStorage on every relevant state change so the
   // user can leave mid-form and resume exactly where they left off.
@@ -504,6 +461,7 @@ export function RegistrarGarantiaTecView({
     try {
       const data: Record<string, unknown> = {
         step,
+        auditFirst: true,
         s1,
         s2,
         // Map → serializable array of [slotId, dataUrl] pairs
@@ -561,11 +519,17 @@ export function RegistrarGarantiaTecView({
   async function ensureDraftGuarantee(): Promise<string | null> {
     if (draftGuaranteeId) return draftGuaranteeId
     try {
-      const created = await createDraftGuarantee(buildGuaranteePayload())
+      creatingDraft.current ??= createDraftGuarantee(buildGuaranteePayload())
+      const created = await creatingDraft.current
+      if (declaration !== previousDeclaration.current) return null
       setDraftGuaranteeId(created.id)
       return created.id
     } catch (err) {
       console.error('Error creando borrador de garantía:', err)
+      if (declaration === previousDeclaration.current) {
+        creatingDraft.current = null
+        setAuditNotice('No se pudo preparar la garantía. Vuelve a descargar el auditor.')
+      }
       return null
     }
   }
@@ -632,20 +596,23 @@ export function RegistrarGarantiaTecView({
 
   async function handleCheckAudit() {
     if (!draftGuaranteeId) return
+    setAuditNotice('')
     setCheckingAudit(true)
     try {
       const fresh  = await getGuarantee(draftGuaranteeId)
+      if (declaration !== previousDeclaration.current) return
       const audVer = fresh.specs?.audit_verified
       if (fresh.specs) setAuditedSpecs(fresh.specs)
-      if (audVer === 'true') {
+      if (audVer === 'true' && fresh.specs?.audit_source === 'local_agent') {
         setAuditVerified('verified')
-        await revaluateWithAudit(fresh)   // recompute the verified value from real hardware
       } else if (audVer === 'discrepancy') {
         setAuditVerified('discrepancy')
         setDiscrepancyNotes(fresh.specs?.audit_discrepancy_notes ?? 'Los datos del dispositivo no coinciden con los declarados.')
-        await revaluateWithAudit(fresh)   // re-price on the real hardware despite the mismatch
+      } else {
+        setAuditVerified('none')
+        setAuditNotice(t('regGar.audit.pending'))
       }
-    } catch { /* ignore */ }
+    } catch { setAuditNotice(t('regGar.audit.checkFailed')) }
     finally { setCheckingAudit(false) }
   }
 
@@ -673,13 +640,11 @@ export function RegistrarGarantiaTecView({
       return s2.condition !== '' && processorOk && s2.ram !== '' && s2.storage !== ''
     }
     if (step === 2) return s3.photos.size >= 3
-    if (step === 3) {
+    if (requiresAudit && step === 3) return !!draftGuaranteeId && auditVerified === 'verified'
+    if (step === finalStep) {
       if (aiState !== 'done' || !aiResult?.device_match_valid || aiResult.resale_value_pen < 350) return false
       if (valuatedKey !== computeSpecsKey()) return false
-      // Laptops and desktops require a passed hardware audit before registering
-      const requiresAudit = s1.device_category === 'laptop' || s1.device_category === 'desktop'
-      if (requiresAudit) return auditVerified === 'verified'
-      return true
+      return !requiresAudit || auditVerified === 'verified'
     }
     return false
   }
@@ -715,25 +680,19 @@ export function RegistrarGarantiaTecView({
     setSubmitting(true)
     setSubmitError(null)
     try {
-      if (draftGuaranteeId) {
-        // Laptop / desktop went through the audit: confirm draft → status ACTIVE → visible
+      if (!aiResult || !canAdvance()) return
+      const values = {
+        ai_market_value: aiResult.market_value_pen, ai_resale_value: aiResult.resale_value_pen,
+        ai_max_loan: aiResult.max_loan_pen, ai_condition_score: aiResult.condition_score,
+        ai_depreciation_factors: aiResult.depreciation_factors, ai_confidence: aiResult.confidence,
+        ai_reasoning: aiResult.reasoning, ai_visual_condition: aiResult.visual_condition,
+      }
+      if (requiresAudit && draftGuaranteeId) {
+        await updateGuaranteeAi(draftGuaranteeId, values)
         await confirmGuarantee(draftGuaranteeId)
       } else {
-        // Smartphone / tablet: create guarantee directly and save AI data
         const created = await createGuarantee(buildGuaranteePayload())
-        if (aiResult && !aiSavedRef.current) {
-          aiSavedRef.current = true
-          updateGuaranteeAi(created.id, {
-            ai_market_value:         aiResult.market_value_pen,
-            ai_resale_value:         aiResult.resale_value_pen,
-            ai_max_loan:             aiResult.max_loan_pen,
-            ai_condition_score:      aiResult.condition_score,
-            ai_depreciation_factors: aiResult.depreciation_factors,
-            ai_confidence:           aiResult.confidence,
-            ai_reasoning:            aiResult.reasoning,
-            ai_visual_condition:     aiResult.visual_condition,
-          }).catch(() => { /* non-critical */ })
-        }
+        await updateGuaranteeAi(created.id, values)
       }
       clearFormDraft()
       onSuccess()
@@ -1151,7 +1110,191 @@ export function RegistrarGarantiaTecView({
     )
   }
 
-  function renderStep3() {
+  function renderHardwareAudit() {
+    const components = [
+      ['CPU', auditedSpecs?.cpu_name],
+      ['GPU', auditedSpecs?.gpu_name],
+      ['RAM', auditedSpecs?.total_ram_gb && `${auditedSpecs.total_ram_gb} GB`],
+      ['Disco', auditedSpecs?.primary_disk_size_gb && `${auditedSpecs.primary_disk_size_gb} GB`],
+      ['Placa', auditedSpecs?.motherboard],
+    ]
+    return <div className={styles.reg_step_body}>
+      <p>{t('regGar.audit.instructions')}</p>
+        {/* ── Platform verification tiles ── */}
+        <div className={styles.reg_verify_grid}>
+          {/* Windows — functional for laptops and desktops */}
+          <div
+            className={styles.reg_verify_tile}
+            style={clientOS !== 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
+          >
+            <span className={styles.reg_verify_tile_icon}>⊞</span>
+            <strong>Windows</strong>
+            {clientOS === 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
+              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
+            )}
+            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
+              <>
+                {auditVerified === 'verified' ? (
+                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
+                ) : auditVerified === 'discrepancy' ? (
+                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
+                ) : (
+                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
+                )}
+                {auditVerified === 'discrepancy' && discrepancyNotes && (
+                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
+                    {discrepancyNotes}
+                  </p>
+                )}
+                {auditVerified !== 'verified' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
+                    <button
+                      type="button"
+                      className={styles.reg_verify_download_btn}
+                      onClick={handleDownloadAuditorSingle}
+                      disabled={windowsCooldownRemaining > 0}
+                    >
+                      {windowsDownloadedAt
+                        ? (windowsCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(windowsCooldownRemaining)}` : 'Descargar de nuevo')
+                        : 'Descargar'}
+                    </button>
+                    {windowsDownloadedAt && windowsCooldownRemaining > 0 && (
+                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
+                        Podrás volver a descargarlo en {formatCooldown(windowsCooldownRemaining)}.
+                      </span>
+                    )}
+                    {draftGuaranteeId && (
+                      <button
+                        type="button"
+                        className={styles.reg_verify_download_btn}
+                        onClick={handleCheckAudit}
+                        disabled={checkingAudit}
+                        style={{ fontSize: '0.75rem', opacity: 0.85 }}
+                      >
+                        {checkingAudit ? 'Verificando...' : 'Ya ejecuté el auditor'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <span className={styles.reg_verify_coming}>Próximamente</span>
+                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
+              </>
+            )}
+          </div>
+
+          {/* macOS — functional for laptops and desktops */}
+          <div
+            className={styles.reg_verify_tile}
+            style={clientOS !== 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
+          >
+            <span className={styles.reg_verify_tile_icon}></span>
+            <strong>macOS</strong>
+            {clientOS === 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
+              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
+            )}
+            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
+              <>
+                {auditVerified === 'verified' ? (
+                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
+                ) : auditVerified === 'discrepancy' ? (
+                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
+                ) : (
+                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
+                )}
+                {auditVerified === 'discrepancy' && discrepancyNotes && (
+                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
+                    {discrepancyNotes}
+                  </p>
+                )}
+                {auditVerified !== 'verified' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+                    <button
+                      type="button"
+                      className={styles.reg_verify_download_btn}
+                      onClick={handleDownloadAuditorMac}
+                      disabled={macCooldownRemaining > 0}
+                    >
+                      {macDownloadedAt
+                        ? (macCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(macCooldownRemaining)}` : 'Descargar de nuevo')
+                        : 'Descargar'}
+                    </button>
+                    {macDownloadedAt && macCooldownRemaining > 0 && (
+                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
+                        Podrás volver a descargarlo en {formatCooldown(macCooldownRemaining)}.
+                      </span>
+                    )}
+                    {macDownloadedAt && (
+                      <>
+                        <span style={{ fontSize: '0.7rem', color: '#0f7d3f', fontWeight: 600, textAlign: 'center' }}>
+                          ✓ Archivo descargado
+                        </span>
+                        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.6rem', fontSize: '0.68rem', color: '#374151', lineHeight: 1.6 }}>
+                          <p style={{ margin: '0 0 0.4rem', fontWeight: 600 }}>Cómo ejecutarlo:</p>
+                          <p style={{ margin: '0 0 0.25rem' }}>
+                            <strong>1.</strong> Abre <strong>Terminal</strong>
+                            <br />
+                            <span style={{ color: '#6b7280' }}>Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>⌘</kbd> + <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Espacio</kbd>, escribe <em>Terminal</em> y presiona Enter</span>
+                          </p>
+                          <p style={{ margin: '0 0 0.25rem' }}>
+                            <strong>2.</strong> Copia y pega este comando:
+                          </p>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: '#1e293b', borderRadius: 6, padding: '0.35rem 0.5rem' }}>
+                            <code style={{ color: '#86efac', fontSize: '0.63rem', flex: 1, wordBreak: 'break-all', fontFamily: 'monospace' }}>
+                              bash ~/Downloads/Jemacash-Auditor.sh
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText('bash ~/Downloads/Jemacash-Auditor.sh').catch(() => {})
+                                setMacCopied(true)
+                                setTimeout(() => setMacCopied(false), 2000)
+                              }}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: macCopied ? '#86efac' : '#94a3b8', fontSize: '0.75rem', padding: '0 2px', flexShrink: 0 }}
+                              title="Copiar comando"
+                            >
+                              {macCopied ? '✓' : '⧉'}
+                            </button>
+                          </div>
+                          <p style={{ margin: '0.25rem 0 0' }}>
+                            <strong>3.</strong> Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Enter</kbd> y espera el mensaje de éxito
+                          </p>
+                        </div>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.reg_verify_download_btn}
+                      onClick={handleCheckAudit}
+                      disabled={checkingAudit}
+                      style={{ fontSize: '0.75rem', opacity: 0.85 }}
+                    >
+                      {checkingAudit ? 'Verificando...' : 'Ya lo ejecuté'}
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <span className={styles.reg_verify_coming}>Próximamente</span>
+                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
+              </>
+            )}
+          </div>
+
+        </div>
+      {auditNotice && <p role="status">{auditNotice}</p>}
+      {auditVerified === 'verified' && auditedSpecs && <dl>
+        {components.filter(([, value]) => value).map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>}
+    </div>
+  }
+
+  function renderValuation() {
     const catLabel     = DEVICE_CATEGORIES.find((c) => c.id === s1.device_category)?.label ?? s1.device_category
     const condLabel    = CONDITION_OPTIONS.find((c) => c.id === s2.condition)
     const condLabelStr = condLabel ? t(condLabel.labelKey) : s2.condition
@@ -1162,7 +1305,6 @@ export function RegistrarGarantiaTecView({
     const procLabel    = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom : s2.processor
     const hasBattery   = !cat || CATEGORY_HAS_BATTERY[cat]
 
-    // All AI checks must pass before the auditor download is allowed
     const aiAnalysisOk =
       aiState === 'done' &&
       aiResult !== null &&
@@ -1172,10 +1314,8 @@ export function RegistrarGarantiaTecView({
     // Cached valuation no longer matches the current specs → user must re-evaluate
     const aiStale = aiState === 'done' && aiResult !== null
       && valuatedKey !== null && valuatedKey !== computeSpecsKey()
-    // AI must be ready (and not stale) before the hardware auditor can run
     const aiReady = aiAnalysisOk && !aiStale
     // Laptops / desktops require a passed hardware audit; phones/tablets don't
-    const requiresAudit = s1.device_category === 'laptop' || s1.device_category === 'desktop'
     const auditDone = !requiresAudit || auditVerified === 'verified'
     // Final summary only appears once AI + (if needed) the audit are complete
     const summaryReady = aiReady && auditDone
@@ -1213,13 +1353,6 @@ export function RegistrarGarantiaTecView({
                 {t('regGar.step3.ai.retryBtn')}
               </button>
             </div>
-
-            {/* Preliminary estimate notice — the verified value comes from the auditor */}
-            {!aiVerified && requiresAudit && (
-              <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '0 0 0.6rem' }}>
-                Valor estimado con los datos declarados. Se ajustará automáticamente al verificar el hardware con el auditor técnico.
-              </p>
-            )}
 
             {/* Specs changed since this valuation — prompt explicit re-evaluation */}
             {aiStale && (
@@ -1407,199 +1540,12 @@ export function RegistrarGarantiaTecView({
           </div>
         )}
 
-        {/* ── Platform verification tiles ── */}
-        <div className={styles.reg_verify_grid}>
-          {/* Windows — functional for laptops and desktops */}
-          <div
-            className={styles.reg_verify_tile}
-            style={clientOS !== 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
-          >
-            <span className={styles.reg_verify_tile_icon}>⊞</span>
-            <strong>Windows</strong>
-            {clientOS === 'windows' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
-              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
-            )}
-            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
-              <>
-                {auditVerified === 'verified' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
-                ) : auditVerified === 'discrepancy' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
-                ) : aiReady ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
-                ) : (
-                  <span className={styles.reg_verify_coming} style={{ color: '#2563eb' }}>⏳ Esperando evaluación IA…</span>
-                )}
-                {auditVerified === 'discrepancy' && discrepancyNotes && (
-                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
-                    {discrepancyNotes}
-                  </p>
-                )}
-                {auditVerified === 'none' && aiReady && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleDownloadAuditorSingle}
-                      disabled={!aiAnalysisOk || windowsCooldownRemaining > 0}
-                    >
-                      {windowsDownloadedAt
-                        ? (windowsCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(windowsCooldownRemaining)}` : 'Descargar de nuevo')
-                        : 'Descargar'}
-                    </button>
-                    {windowsDownloadedAt && windowsCooldownRemaining > 0 && (
-                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
-                        Podrás volver a descargarlo en {formatCooldown(windowsCooldownRemaining)}.
-                      </span>
-                    )}
-                    {draftGuaranteeId && (
-                      <button
-                        type="button"
-                        className={styles.reg_verify_download_btn}
-                        onClick={handleCheckAudit}
-                        disabled={checkingAudit}
-                        style={{ fontSize: '0.75rem', opacity: 0.85 }}
-                      >
-                        {checkingAudit ? 'Verificando...' : 'Ya ejecuté el auditor'}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <span className={styles.reg_verify_coming}>Próximamente</span>
-                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
-              </>
-            )}
-          </div>
-
-          {/* macOS — functional for laptops and desktops */}
-          <div
-            className={styles.reg_verify_tile}
-            style={clientOS !== 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') ? { opacity: 0.5 } : undefined}
-          >
-            <span className={styles.reg_verify_tile_icon}></span>
-            <strong>macOS</strong>
-            {clientOS === 'macos' && (s1.device_category === 'laptop' || s1.device_category === 'desktop') && (
-              <span style={{ fontSize: '0.6rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 99, fontWeight: 600 }}>Tu sistema</span>
-            )}
-            {(s1.device_category === 'laptop' || s1.device_category === 'desktop') ? (
-              <>
-                {auditVerified === 'verified' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#0f7d3f' }}>✓ Auditoría completada</span>
-                ) : auditVerified === 'discrepancy' ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#dc2626' }}>✗ Discrepancia detectada</span>
-                ) : aiReady ? (
-                  <span className={styles.reg_verify_coming} style={{ color: '#d97706' }}>Requerido</span>
-                ) : (
-                  <span className={styles.reg_verify_coming} style={{ color: '#2563eb' }}>⏳ Esperando evaluación IA…</span>
-                )}
-                {auditVerified === 'discrepancy' && discrepancyNotes && (
-                  <p style={{ fontSize: '0.7rem', color: '#dc2626', textAlign: 'center', margin: '0.25rem 0 0', lineHeight: 1.3 }}>
-                    {discrepancyNotes}
-                  </p>
-                )}
-                {auditVerified === 'none' && aiReady && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleDownloadAuditorMac}
-                      disabled={!aiAnalysisOk || macCooldownRemaining > 0}
-                    >
-                      {macDownloadedAt
-                        ? (macCooldownRemaining > 0 ? `Reintentar en ${formatCooldown(macCooldownRemaining)}` : 'Descargar de nuevo')
-                        : 'Descargar'}
-                    </button>
-                    {macDownloadedAt && macCooldownRemaining > 0 && (
-                      <span style={{ fontSize: '0.7rem', color: '#0f172a', textAlign: 'center' }}>
-                        Podrás volver a descargarlo en {formatCooldown(macCooldownRemaining)}.
-                      </span>
-                    )}
-                    {macDownloadedAt && (
-                      <>
-                        <span style={{ fontSize: '0.7rem', color: '#0f7d3f', fontWeight: 600, textAlign: 'center' }}>
-                          ✓ Archivo descargado
-                        </span>
-                        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.6rem', fontSize: '0.68rem', color: '#374151', lineHeight: 1.6 }}>
-                          <p style={{ margin: '0 0 0.4rem', fontWeight: 600 }}>Cómo ejecutarlo:</p>
-                          <p style={{ margin: '0 0 0.25rem' }}>
-                            <strong>1.</strong> Abre <strong>Terminal</strong>
-                            <br />
-                            <span style={{ color: '#6b7280' }}>Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>⌘</kbd> + <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Espacio</kbd>, escribe <em>Terminal</em> y presiona Enter</span>
-                          </p>
-                          <p style={{ margin: '0 0 0.25rem' }}>
-                            <strong>2.</strong> Copia y pega este comando:
-                          </p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: '#1e293b', borderRadius: 6, padding: '0.35rem 0.5rem' }}>
-                            <code style={{ color: '#86efac', fontSize: '0.63rem', flex: 1, wordBreak: 'break-all', fontFamily: 'monospace' }}>
-                              bash ~/Downloads/Jemacash-Auditor.sh
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText('bash ~/Downloads/Jemacash-Auditor.sh').catch(() => {})
-                                setMacCopied(true)
-                                setTimeout(() => setMacCopied(false), 2000)
-                              }}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: macCopied ? '#86efac' : '#94a3b8', fontSize: '0.75rem', padding: '0 2px', flexShrink: 0 }}
-                              title="Copiar comando"
-                            >
-                              {macCopied ? '✓' : '⧉'}
-                            </button>
-                          </div>
-                          <p style={{ margin: '0.25rem 0 0' }}>
-                            <strong>3.</strong> Presiona <kbd style={{ background: '#e5e7eb', padding: '0 3px', borderRadius: 3 }}>Enter</kbd> y espera el mensaje de éxito
-                          </p>
-                        </div>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.reg_verify_download_btn}
-                      onClick={handleCheckAudit}
-                      disabled={checkingAudit}
-                      style={{ fontSize: '0.75rem', opacity: 0.85 }}
-                    >
-                      {checkingAudit ? 'Verificando...' : 'Ya lo ejecuté'}
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <span className={styles.reg_verify_coming}>Próximamente</span>
-                <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
-              </>
-            )}
-          </div>
-
-          {/* Android / iOS — coming soon */}
-          {[
-            { id: 'android', label: 'Android', icon: '🤖' },
-            { id: 'ios',     label: 'iOS',     icon: '' },
-          ].map((p) => (
-            <div key={p.id} className={styles.reg_verify_tile}>
-              <span className={styles.reg_verify_tile_icon}>{p.icon}</span>
-              <strong>{p.label}</strong>
-              <span className={styles.reg_verify_coming}>Próximamente</span>
-              <button type="button" className={styles.reg_verify_download_btn} disabled>Descargar</button>
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.reg_info_box}>
-          <IconShield />
-          <p>{t('regGar.step3.verifyInfo')}</p>
-        </div>
-
         {/* ── Final summary — hidden until AI + (if needed) audit are complete ── */}
         {!summaryReady ? (
           <div className={styles.reg_info_box}>
             <IconShield />
             <p>
-              Completa la evaluación con IA{requiresAudit ? ' y la auditoría técnica' : ''} para ver
+              Completa la evaluación con IA para ver
               el resumen final de tu garantía con la información verificada del dispositivo.
             </p>
           </div>
@@ -1686,12 +1632,13 @@ export function RegistrarGarantiaTecView({
     )
   }
 
-  const stepRenderers = [renderStep0, renderStep1, renderStep2, renderStep3]
+  const stepRenderers = [renderStep0, renderStep1, renderStep2, ...(requiresAudit ? [renderHardwareAudit] : []), renderValuation]
 
   const stepTitles = [
     t('regGar.step0.title'),
     t('regGar.step1.title'),
     t('regGar.step2.title'),
+    ...(requiresAudit ? [t('regGar.step.audit')] : []),
     t('regGar.step3.title'),
   ]
 

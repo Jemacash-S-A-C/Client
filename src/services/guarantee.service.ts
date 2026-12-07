@@ -70,6 +70,7 @@ export async function createGuarantee(data: {
 }
 
 export async function valuateDevice(data: {
+  guarantee_id?: string
   device_category: string
   brand: string
   model: string
