@@ -1,3 +1,4 @@
+import { calcCuota, applicationRate } from '../../utils/loanTerms'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocaleFormat } from '../../utils/tz'
@@ -11,7 +12,6 @@ import type { LoanPaymentInfo } from './PagarCuotaView'
 
 // ── Constants & helpers ────────────────────────────────────────────────────────
 
-const TASA_MENSUAL = 0.0125
 
 // Jan 3 2000 was a Monday — offsets 0-6 give Mon-Sun
 function buildDayHeaders(locale: string): string[] {
@@ -32,11 +32,6 @@ function buildMonthShort(locale: string): string[] {
   return Array.from({ length: 12 }, (_, i) =>
     new Date(2000, i, 1).toLocaleDateString(locale, { month: 'short' }).toUpperCase()
   )
-}
-
-function calcCuota(amount: number, months: number): number {
-  const r = TASA_MENSUAL
-  return (amount * r) / (1 - Math.pow(1 + r, -months))
 }
 
 function fmt(n: number) {
@@ -96,7 +91,7 @@ function buildEvents(
       ? Number(evaluation.approved_amount)
       : Number(app.amount)
 
-    const cuota = calcCuota(loanAmount, app.term_months)
+    const cuota = calcCuota(loanAmount, app.term_months, applicationRate(app))
     const createdAt = new Date(app.created_at)
 
     const paidNumbers = new Set(

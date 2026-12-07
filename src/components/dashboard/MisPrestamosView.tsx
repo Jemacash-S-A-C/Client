@@ -1,3 +1,4 @@
+import { calcCuota, applicationRate } from '../../utils/loanTerms'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from './Pagination'
@@ -19,12 +20,6 @@ type MovementFilter = 'all' | 'pago' | 'desembolso'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const TASA_MENSUAL = 0.0125
-
-function calcCuota(amount: number, months: number): number {
-  const r = TASA_MENSUAL
-  return (amount * r) / (1 - Math.pow(1 + r, -months))
-}
 
 function fmt(n: number) {
   return n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -83,7 +78,7 @@ function buildLoanData(
     ? Number(evaluation.approved_amount)
     : Number(app.amount)
 
-  const cuota = calcCuota(loanAmount, app.term_months)
+  const cuota = calcCuota(loanAmount, app.term_months, applicationRate(app))
   const totalCost = cuota * app.term_months
 
   // Use disbursed_at as the loan start; fall back to created_at for old loans

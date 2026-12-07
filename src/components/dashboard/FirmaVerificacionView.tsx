@@ -1,3 +1,4 @@
+import { applicationRate, annualRatePercent } from '../../utils/loanTerms'
 import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UserSession } from '../../types/api.types'
@@ -147,12 +148,12 @@ export function FirmaVerificacionView({
   /** Locally resolved amount — used when resuming directly to firma without passing through tasacion */
   const [resolvedAmount, setResolvedAmount] = useState<number | null>(approvedAmount ?? null)
 
-  const [termMonths, setTermMonths] = useState<number | null>(null)
+  const [terms, setTerms] = useState<{ months: number; rate: number } | null>(null)
   useEffect(() => {
     let active = true
-    setTermMonths(null)
+    setTerms(null)
     if (applicationId) getApplication(applicationId).then(app => {
-      if (active) setTermMonths(app.term_months)
+      if (active) setTerms({ months: app.term_months, rate: applicationRate(app) })
     }).catch(() => {})
     return () => { active = false }
   }, [applicationId])
@@ -296,8 +297,8 @@ export function FirmaVerificacionView({
               </div>
               <div className={styles.frm_summary_vals}>
                 <div><span>{t('firma.summary.amount')}</span><strong>S/ {displayAmount}</strong></div>
-                <div><span>{t('firma.summary.term')}</span><strong>{termMonths == null ? '—' : t('loan.months', { count: termMonths })}</strong></div>
-                <div><span>{t('firma.summary.tea')}</span><strong>18.5%</strong></div>
+                <div><span>{t('firma.summary.term')}</span><strong>{terms == null ? '—' : t('loan.months', { count: terms.months })}</strong></div>
+                <div><span>{t('firma.summary.tea')}</span><strong>{terms ? annualRatePercent(terms.rate).toFixed(2) + '%' : '—'}</strong></div>
               </div>
             </div>
 

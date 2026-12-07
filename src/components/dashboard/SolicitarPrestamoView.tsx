@@ -1,4 +1,4 @@
-import { MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
+import { calcCuota, CURRENT_MONTHLY_RATE, applicationRate, MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,15 +14,8 @@ import { getGuarantees } from '../../services/guarantee.service'
 import type { Guarantee } from '../../types/api.types'
 
 
-const TASA_MENSUAL = 0.0125
 const MIN_AMOUNT = 100
 const SEGURO = 15
-
-function calcCuota(monto: number, meses: LoanTerm): number {
-  const r = TASA_MENSUAL
-  const n = meses
-  return (monto * r) / (1 - Math.pow(1 + r, -n))
-}
 
 function formatSoles(n: number) {
   return n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -51,6 +44,7 @@ export function SolicitarPrestamoView({
 }) {
   const { t } = useTranslation()
   const { fmtMonthShort } = useLocaleFormat()
+  const [monthlyRate, setMonthlyRate] = useState(CURRENT_MONTHLY_RATE)
   const [requestedAmount, setAmount] = useState(1500)
   const [plazo, setPlazo] = useState<LoanTerm>(1)
   const [selectedGuaranteeId, setSelectedGuaranteeId] = useState<string | null>(null)
@@ -64,9 +58,10 @@ export function SolicitarPrestamoView({
   const isResume = !!applicationId
 
   useEffect(() => {
-    if (!applicationId) return
+    if (!applicationId) { setMonthlyRate(CURRENT_MONTHLY_RATE); return }
     getApplication(applicationId)
       .then((app) => {
+        setMonthlyRate(applicationRate(app))
         setAmount(Math.min(Number(app.amount), MAX_LOAN_AMOUNT))
         const months = Number(app.term_months)
         setPlazo(isAvailableTerm(months, Number(app.amount)) ? months : 3)
@@ -101,7 +96,7 @@ export function SolicitarPrestamoView({
     if (!isAvailableTerm(plazo, amount)) setPlazo(3)
   }, [amount, plazo])
 
-  const cuota = amount > 0 ? calcCuota(amount, plazo) : 0
+  const cuota = amount > 0 ? calcCuota(amount, plazo, monthlyRate) : 0
   const pct = dynamicMax > dynamicMin
     ? ((amount - dynamicMin) / (dynamicMax - dynamicMin)) * 100
     : 0
@@ -343,7 +338,7 @@ export function SolicitarPrestamoView({
             </div>
             <div className={styles.sol_summary_row}>
               <span>{t('solicitar.summary.rateLabel')}</span>
-              <strong>{(TASA_MENSUAL * 100).toFixed(2)}%</strong>
+              <strong>{(monthlyRate * 100).toFixed(2)}%</strong>
             </div>
             <div className={styles.sol_summary_row}>
               <span>{t('solicitar.summary.insurance')}</span>

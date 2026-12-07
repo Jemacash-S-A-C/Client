@@ -1,3 +1,4 @@
+import { calcCuota, applicationRate, annualRatePercent } from '../../utils/loanTerms'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LoanApplication, Evaluation, Payment, LoanDocument } from '../../types/api.types'
@@ -11,13 +12,6 @@ import { useLocaleFormat } from '../../utils/tz'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const TASA_MENSUAL = 0.0125
-const TEA = ((1 + TASA_MENSUAL) ** 12 - 1) * 100   // ≈ 16.08 %
-
-function calcCuota(amount: number, months: number) {
-  const r = TASA_MENSUAL
-  return (amount * r) / (1 - Math.pow(1 + r, -months))
-}
 
 function fmt(n: number) {
   return n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -202,7 +196,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
     ? Number(evaluation.approved_amount)
     : Number(app.amount)
 
-  const cuota      = calcCuota(loanAmount, app.term_months)
+  const cuota      = calcCuota(loanAmount, app.term_months, applicationRate(app))
   const totalCost  = cuota * app.term_months
   const hasFinance = ['signed','approved','disbursed','defaulted'].includes(app.status)
 
@@ -442,7 +436,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
                 <div className={styles.finance_divider} />
                 <div className={styles.finance_row}>
                   <span>{t('detalle.finance.tea')}</span>
-                  <strong>{TEA.toFixed(2)}%</strong>
+                  <strong>{annualRatePercent(applicationRate(app)).toFixed(2)}%</strong>
                 </div>
                 <div className={styles.finance_row}>
                   <span>{t('detalle.finance.totalCost')}</span>

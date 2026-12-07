@@ -1,3 +1,4 @@
+import { calcCuota, applicationRate } from '../../utils/loanTerms'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from './Pagination'
@@ -21,12 +22,6 @@ import type { LoanApplication, Evaluation, Guarantee, Payment } from '../../type
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const TASA_MENSUAL = 0.0125
-
-function calcCuota(amount: number, months: number): number {
-  const r = TASA_MENSUAL
-  return (amount * r) / (1 - Math.pow(1 + r, -months))
-}
 
 function fmt(n: number) {
   return n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -134,7 +129,7 @@ function getNextPayment(
     const loanAmount = evaluation?.approved_amount != null
       ? Number(evaluation.approved_amount)
       : Number(app.amount)
-    const cuota = calcCuota(loanAmount, app.term_months)
+    const cuota = calcCuota(loanAmount, app.term_months, applicationRate(app))
     const createdAt = new Date(app.created_at)
     const monthsElapsed = Math.min(
       Math.floor((now.getTime() - createdAt.getTime()) / msPerMonth),

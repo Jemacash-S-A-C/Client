@@ -28,6 +28,7 @@ export type LoanApplication = {
   guarantee?: Guarantee | null   // populated when fetched via findAll
   amount: number
   term_months: number
+  monthly_rate_bps?: number
   status: 'draft' | 'submitted' | 'signed' | 'approved' | 'disbursed' | 'defaulted' | 'cancelled' | 'rejected'
   disbursed_at: string | null
   created_at: string

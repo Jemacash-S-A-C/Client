@@ -1,16 +1,10 @@
-import { MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../utils/loanTerms'
+import { calcCuota, CURRENT_MONTHLY_RATE, MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../utils/loanTerms'
 import { useEffect, useState } from "react";
 import personImg from "../assets/partner_logos/persona.png";
 import styles from "./Home.module.css";
 
 // ── Loan simulator constants (idénticos a SolicitarPrestamoView) ─────────────
-const TASA_MENSUAL = 0.0125
 const SIM_MIN = 100
-
-function calcCuota(monto: number, meses: LoanTerm): number {
-  const r = TASA_MENSUAL
-  return (monto * r) / (1 - Math.pow(1 + r, -meses))
-}
 
 function fmtSoles(n: number) {
   return n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -94,7 +88,7 @@ function Home({ onRegister }: HomeProps) {
     if (!isAvailableTerm(plazo, amount)) setPlazo(3)
   }, [amount, plazo])
 
-  const cuota    = calcCuota(amount, plazo)
+  const cuota    = calcCuota(amount, plazo, CURRENT_MONTHLY_RATE)
   const pct      = ((amount - SIM_MIN) / (MAX_LOAN_AMOUNT - SIM_MIN)) * 100
 
   return (
@@ -157,7 +151,7 @@ function Home({ onRegister }: HomeProps) {
 
             <div className={styles.loan_meta}>
               <div>
-                <small>CUOTA MENSUAL</small>
+                <small>CUOTA MENSUAL · TEM {CURRENT_MONTHLY_RATE * 100}%</small>
                 <strong>S/ {fmtSoles(cuota)}</strong>
               </div>
               <div>
