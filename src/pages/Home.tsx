@@ -151,7 +151,7 @@ function Home({ onRegister }: HomeProps) {
 
             <div className={styles.loan_meta}>
               <div>
-                <small>CUOTA MENSUAL · TEM {CURRENT_MONTHLY_RATE * 100}%</small>
+                <small>CUOTA MENSUAL · TEM {(CURRENT_MONTHLY_RATE * 100).toFixed(1)}%</small>
                 <strong>S/ {fmtSoles(cuota)}</strong>
               </div>
               <div>
