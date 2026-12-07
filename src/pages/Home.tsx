@@ -122,7 +122,7 @@ function Home({ onRegister }: HomeProps) {
               type="range"
               min={SIM_MIN}
               max={MAX_LOAN_AMOUNT}
-              step={50}
+              step={1}
               value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
               aria-label="Monto de préstamo"

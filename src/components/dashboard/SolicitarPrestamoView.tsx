@@ -93,7 +93,7 @@ export function SolicitarPrestamoView({
   const selectedGuarantee = guarantees.find((g) => g.id === selectedGuaranteeId) ?? null
 
   const guaranteeLimit = Number(selectedGuarantee?.ai_max_loan) || Number(selectedGuarantee?.ai_resale_value) || Number(selectedGuarantee?.estimated_value) || MAX_LOAN_AMOUNT
-  const dynamicMax = Math.min(MAX_LOAN_AMOUNT, Math.floor(guaranteeLimit))
+  const dynamicMax = Math.min(MAX_LOAN_AMOUNT, guaranteeLimit)
   const dynamicMin = MIN_AMOUNT
   const amount = Math.min(requestedAmount, dynamicMax)
 
@@ -105,7 +105,7 @@ export function SolicitarPrestamoView({
   const pct = dynamicMax > dynamicMin
     ? ((amount - dynamicMin) / (dynamicMax - dynamicMin)) * 100
     : 0
-  const dynamicStep = dynamicMax <= 1000 ? 10 : 50
+  const dynamicStep = Number.isInteger(dynamicMax) && Number.isInteger(amount) ? 1 : 0.01
 
   const handleSubmit = async () => {
     setError(null)
@@ -193,6 +193,7 @@ export function SolicitarPrestamoView({
               max={dynamicMax}
               step={dynamicStep}
               value={amount}
+              aria-label={t('solicitar.simulator.amountLabel')}
               onChange={(e) => setAmount(Number(e.target.value))}
               className={styles.sol_slider}
               style={{ '--pct': `${pct}%` } as React.CSSProperties}
