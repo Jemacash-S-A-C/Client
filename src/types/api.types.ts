@@ -29,8 +29,9 @@ export type LoanApplication = {
   amount: number
   term_months: number
   monthly_rate_bps?: number
-  status: 'draft' | 'submitted' | 'signed' | 'approved' | 'disbursed' | 'paid_off' | 'defaulted' | 'cancelled' | 'rejected'
+  status: 'draft' | 'submitted' | 'signed' | 'approved' | 'disbursed' | 'awaiting_return' | 'paid_off' | 'defaulted' | 'cancelled' | 'rejected'
   balance?: number
+  guarantee_returned_at?: string | null
   paid_off_at?: string | null
   reviewed_at?: string | null
   disbursed_at: string | null

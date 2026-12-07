@@ -17,6 +17,7 @@ const STATUS_LABEL_KEYS: Record<LoanApplication['status'], string> = {
   submitted:  'solicitudes.status.submitted',
   signed:     'solicitudes.status.signed',
   approved:   'solicitudes.status.approved',
+  awaiting_return: 'loan.awaitingReturn',
   paid_off:    'loan.finished',
   disbursed:  'solicitudes.status.disbursed',
   defaulted:  'solicitudes.status.defaulted',
@@ -29,6 +30,7 @@ const STATUS_TONES: Record<LoanApplication['status'], 'green' | 'red' | 'purple'
   submitted:  'blue',
   signed:     'amber',
   approved:   'green',
+  awaiting_return: 'amber',
   paid_off:    'green',
   disbursed:  'blue',      // teal — distinct from approved green
   defaulted:  'red',
@@ -41,6 +43,7 @@ const STATUS_CFG = {
   submitted:  { color: '#1d4ed8', bg: '#dbeafe' },   // blue
   signed:     { color: '#92400e', bg: '#fde68a' },   // amber
   approved:   { color: '#166534', bg: '#bbf7d0' },   // emerald green
+  awaiting_return: { color: '#92400e', bg: '#fff0cc' },
   paid_off:    { color: '#355544', bg: '#e6efe9' },
   disbursed:  { color: '#0e7490', bg: '#cffafe' },   // teal/cyan — clearly ≠ approved
   defaulted:  { color: '#7f1d1d', bg: '#fecaca' },   // red
@@ -73,7 +76,7 @@ export function MisSolicitudesView({ onDetalle }: Props) {
       .finally(() => setLoading(false))
   }, [])
 
-  const active   = applications.filter(a => ['submitted','signed','approved','disbursed'].includes(a.status))
+  const active   = applications.filter(a => ['submitted','signed','approved','disbursed','awaiting_return'].includes(a.status))
   const others   = applications.filter(a => ['paid_off','draft','rejected','defaulted'].includes(a.status))
 
   const ACTIVE_PER_PAGE  = 6

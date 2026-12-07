@@ -1,3 +1,4 @@
+import { GuaranteeReturnButton } from './GuaranteeReturnButton'
 import { calcCuota, applicationRate, annualRatePercent } from '../../utils/loanTerms'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -45,6 +46,7 @@ const STATUS_CFG_KEYS = {
   submitted:  { labelKey: 'detalle.status.submitted',  color: '#2563eb', bg: '#dbeafe' },
   signed:     { labelKey: 'detalle.status.signed',     color: '#b45309', bg: '#fef3c7' },
   approved:   { labelKey: 'detalle.status.approved',   color: '#0a6b34', bg: '#d9f0da' },
+  awaiting_return: { labelKey: 'loan.awaitingReturn', color: '#92400e', bg: '#fff0cc' },
   paid_off:   { labelKey: 'loan.finished', color: '#355544', bg: '#e6efe9' },
   disbursed:  { labelKey: 'detalle.status.disbursed',  color: '#0f7d3f', bg: '#d9f0da' },
   defaulted:  { labelKey: 'detalle.status.defaulted',  color: '#7f1d1d', bg: '#fee2e2' },
@@ -75,7 +77,7 @@ function buildTimeline(
   // 1 Aprobada              → active on signed/approved; done on disbursed/defaulted; rejected on rejected
   // 2 Recogida y desembolso → done on disbursed/defaulted
 
-  const submittedPlus = (['submitted','signed','approved','disbursed','paid_off','defaulted','rejected'] as LoanApplication['status'][])
+  const submittedPlus = (['submitted','signed','approved','disbursed','awaiting_return','paid_off','defaulted','rejected'] as LoanApplication['status'][])
 
   return [
     {
@@ -85,12 +87,12 @@ function buildTimeline(
     },
     {
       labelKey: 'detalle.timeline.aprobada',
-      date:  (['approved','disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+      date:  (['approved','disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? approved
         : tPending,
       state: app.status === 'rejected'
         ? 'rejected'
-        : (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+        : (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? 'done'
         : app.status === 'approved'
         ? 'active'
@@ -98,10 +100,10 @@ function buildTimeline(
     },
     {
       labelKey: 'detalle.timeline.desembolso',
-      date:  (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+      date:  (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? disbursed
         : tPending,
-      state: (['disbursed','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
+      state: (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? 'done'
         : 'pending',
     },
@@ -157,13 +159,14 @@ type ConfirmAction = 'disburse'
 
 interface Props {
   app:         LoanApplication
+  onReturned: (loan: LoanApplication) => void
   onBack:      () => void
   onContinue?: (appId: string) => void   // navigate to signing flow
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
+export function DetalleSolicitudView({ app, onBack, onContinue, onReturned }: Props) {
   const { t } = useTranslation()
   const { fmtLong, fmtShort } = useLocaleFormat()
   const [evaluation,    setEvaluation]    = useState<Evaluation | null>(null)
@@ -192,7 +195,9 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
 
   const statusCfgKey = STATUS_CFG_KEYS[app.status] ?? STATUS_CFG_KEYS.submitted
   const timeline     = buildTimeline(app, t('detalle.timeline.pending'), fmtLong)
-  if (app.paid_off_at) timeline.push({ labelKey: 'loan.finished', date: fmtLong(app.paid_off_at), state: 'done' })
+  if (app.paid_off_at) timeline.push({ labelKey: app.guarantee_id ? 'loan.paidInFull' : 'loan.finished', date: fmtLong(app.paid_off_at), state: 'done' })
+  if (app.status === 'awaiting_return') timeline.push({ labelKey: 'loan.awaitingReturn', date: t('detalle.timeline.pending'), state: 'active' })
+  if (app.guarantee_returned_at) timeline.push({ labelKey: 'loan.finished', date: fmtLong(app.guarantee_returned_at), state: 'done' })
   const guarantee    = app.guarantee ?? null
 
   const loanAmount  = evaluation?.approved_amount != null
@@ -201,7 +206,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
 
   const cuota      = calcCuota(loanAmount, app.term_months, applicationRate(app))
   const totalCost  = cuota * app.term_months
-  const hasFinance = ['signed','approved','disbursed','paid_off','defaulted'].includes(app.status)
+  const hasFinance = ['signed','approved','disbursed','awaiting_return','paid_off','defaulted'].includes(app.status)
 
   async function handleConfirmAction() {
     if (confirmAction === 'disburse') {
@@ -422,7 +427,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
               <div className={styles.finance_skeleton} />
             ) : (
               <div className={styles.finance_rows}>
-                {app.balance != null && ['paid_off', 'disbursed', 'defaulted'].includes(app.status) && (
+                {app.balance != null && ['awaiting_return', 'paid_off', 'disbursed', 'defaulted'].includes(app.status) && (
                   <div className={styles.balance}><span>{t('loan.balance')}</span><strong>S/ {fmt(app.balance)}</strong></div>
                 )}
                 <div className={styles.finance_row}>
@@ -452,6 +457,10 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
 
           {/* ── Action button ── */}
           {app.status !== 'paid_off' && <div className={styles.action_card}>
+            {app.status === 'awaiting_return' && <>
+              <p className={styles.action_hint}>{t('loan.returnHint')}</p>
+              <GuaranteeReturnButton applicationId={app.id} onReturned={onReturned} />
+            </>}
             {app.status === 'submitted' && onContinue && (
               <>
                 <p className={styles.action_hint}>{t('detalle.action.submittedHint')}</p>

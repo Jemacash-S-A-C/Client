@@ -47,6 +47,7 @@ interface ActivityItem {
 // ── Derived helpers ───────────────────────────────────────────────────────────
 
 const APP_STATUS_MAP: Record<string, { titleKey: string; tone: ActivityTone }> = {
+  awaiting_return: { titleKey: 'loan.awaitingReturn', tone: 'amber' },
   paid_off: { titleKey: 'loan.finishedTitle', tone: 'green' },
   disbursed: { titleKey: 'activity.loanDisbursed',  tone: 'green'  },
   defaulted: { titleKey: 'activity.loanDefaulted',  tone: 'rose'   },
@@ -74,7 +75,8 @@ function buildActivityFeed(
       : app.status
     const info = APP_STATUS_MAP[effectiveStatus]
     if (!info) continue
-    const statusText = app.status === 'paid_off' ? t('loan.finished')
+    const statusText = app.status === 'awaiting_return' ? t('loan.paidInFull')
+      : app.status === 'paid_off' ? t('loan.finished')
       : app.status === 'disbursed'  ? t('activity.status.disbursed')
       : app.status === 'defaulted' ? t('activity.status.defaulted')
       : app.status === 'approved'  ? t('activity.status.approved')
@@ -86,12 +88,12 @@ function buildActivityFeed(
     items.push({
       key:    `app-${app.id}`,
       title:  t(info.titleKey),
-      meta:   `${fmtShort(app.paid_off_at ?? app.created_at)} • ${shortId(app.id)}`,
+      meta:   `${fmtShort(app.guarantee_returned_at ?? app.paid_off_at ?? app.created_at)} • ${shortId(app.id)}`,
       amount: `S/ ${fmt(Number(app.amount))}`,
       status: statusText,
       tone:   info.tone,
       icon:   IconLoan,
-      date:   new Date(app.paid_off_at ?? app.created_at),
+      date:   new Date(app.guarantee_returned_at ?? app.paid_off_at ?? app.created_at),
     })
   }
 
@@ -351,7 +353,7 @@ export function ResumenView({ firstName, onSolicitar, onGarantias, onPay, onResu
     onResumableChange?.(resumableApp)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumableApp, loading])
-  const activeGs    = useMemo(() => guarantees.filter(g => g.status === 'active' || g.status === 'pledged'), [guarantees])
+  const activeGs    = useMemo(() => guarantees.filter(g => g.status === 'released' || g.status === 'active' || g.status === 'pledged'), [guarantees])
 
   const totalCredit = useMemo(() => {
     return activeLoans.reduce((sum, app) => {

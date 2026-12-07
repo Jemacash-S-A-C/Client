@@ -132,16 +132,20 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   }, [user.id])
 
   const decisions = reviews.filter(r => r.reviewed_at && !seen.includes(r.id))
-  const reviewsKey = reviews.filter(r => r.reviewed_at || r.status === 'paid_off').map(r => r.id + r.status).join(',')
+  const reviewsKey = reviews.filter(r => r.reviewed_at || r.status === 'awaiting_return' || r.status === 'paid_off').map(r => r.id + r.status).join(',')
   const latestStatus = reviews.find(r => r.id === activeApplication?.id)?.status
   useEffect(() => {
-    if (activeView !== 'detalle-solicitud' || latestStatus !== 'paid_off' || !activeApplication || activeApplication.status === latestStatus) return
+    if (activeView !== 'detalle-solicitud' || (latestStatus !== 'paid_off' && latestStatus !== 'awaiting_return') || !activeApplication || activeApplication.status === latestStatus) return
     let active = true
     getApplication(activeApplication.id).then(app => {
       if (active) setActiveApplication({ ...activeApplication, ...app })
     }).catch(() => {})
     return () => { active = false }
   }, [activeApplication, activeView, latestStatus])
+  function handleGuaranteeReturn(loan: LoanApplication) {
+    setReviews(previous => previous.map(r => r.id === loan.id ? { ...r, status: loan.status } : r))
+    setActiveApplication(previous => previous?.id === loan.id ? { ...previous, ...loan } : previous)
+  }
   const firstName = user.displayName.split(' ')[0] ?? user.displayName
 
   useEffect(() => {
@@ -289,6 +293,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
     return (
       <DetalleSolicitudView
         app={activeApplication}
+        onReturned={handleGuaranteeReturn}
         onBack={() => setActiveView('solicitudes')}
         onContinue={(appId) => {
           setActiveApplicationId(appId)
@@ -560,7 +565,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             />
           )}
           {activeView === 'garantias' && (
-            <MisGarantiasView
+            <MisGarantiasView key={reviewsKey} reviews={reviews} onReturned={handleGuaranteeReturn}
               onRegisterTec={() => {
                 setPostGuaranteeView('garantias')
                 setActiveView('registrar-garantia-tec')

@@ -1,3 +1,6 @@
+import { GuaranteeReturnButton } from './GuaranteeReturnButton'
+import type { ApplicationReview } from '../../services/application.service'
+import type { LoanApplication } from '../../types/api.types'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from './Pagination'
@@ -57,7 +60,7 @@ function DeviceIcon({ type, category }: { type: string; category?: string | null
 type StatusInfo = { label: string; color: string; bg: string }
 type CondInfo   = { label: string; color: string }
 
-function GuaranteeCard({ g }: { g: Guarantee }) {
+function GuaranteeCard({ g, pending, onReturned }: { g: Guarantee; pending?: ApplicationReview; onReturned: (loan: LoanApplication) => void }) {
   const { t } = useTranslation()
 
   const STATUS_LABELS: Record<string, StatusInfo> = {
@@ -91,7 +94,7 @@ function GuaranteeCard({ g }: { g: Guarantee }) {
             )}
           </div>
           <span className={styles.gar_status_badge} style={{ color: status.color, background: status.bg }}>
-            {status.label}
+            {pending ? t('loan.awaitingReturn') : status.label}
           </span>
         </div>
 
@@ -112,6 +115,7 @@ function GuaranteeCard({ g }: { g: Guarantee }) {
           {cond && <span style={{ color: cond.color }}>● {cond.label}</span>}
         </div>
 
+        {pending && <GuaranteeReturnButton applicationId={pending.id} onReturned={onReturned} />}
         <div className={styles.gar_card_specs}>
           {isVeh ? (
             <>
@@ -143,8 +147,10 @@ function GuaranteeCard({ g }: { g: Guarantee }) {
 }
 
 export function MisGarantiasView({
-  onRegisterTec,
+  onRegisterTec, reviews, onReturned,
 }: {
+  reviews: ApplicationReview[]
+  onReturned: (loan: LoanApplication) => void
   onRegisterTec: () => void
 }) {
   const { t } = useTranslation()
@@ -198,7 +204,7 @@ export function MisGarantiasView({
         <div className={styles.gar_stat_card}>
           <span className={styles.gar_stat_icon}><IconCheck /></span>
           <div>
-            <strong>{guarantees.filter(g => g.status === 'active').length}</strong>
+            <strong>{guarantees.filter(g => g.status === 'active' || g.status === 'released').length}</strong>
             <span>{t('garantias.stat.available')}</span>
           </div>
         </div>
@@ -235,7 +241,7 @@ export function MisGarantiasView({
           <>
             <div className={styles.gar_list}>
               {visibleTech.map((g) => (
-                <GuaranteeCard key={g.id} g={g} />
+                <GuaranteeCard key={g.id} g={g} pending={reviews.find(r => r.guarantee_id === g.id && r.status === 'awaiting_return')} onReturned={onReturned} />
               ))}
             </div>
             <Pagination page={techPage} total={techTotal} onChange={setTechPage} />

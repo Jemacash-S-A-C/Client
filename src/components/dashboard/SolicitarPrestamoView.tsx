@@ -80,7 +80,7 @@ export function SolicitarPrestamoView({
 
   useEffect(() => {
     getGuarantees()
-      .then((gs) => setGuarantees(gs.filter((g) => g.status === 'active')))
+      .then((gs) => setGuarantees(gs.filter((g) => g.status === 'active' || g.status === 'released')))
       .catch(() => {})
       .finally(() => setLoadingGuarantees(false))
   }, [])

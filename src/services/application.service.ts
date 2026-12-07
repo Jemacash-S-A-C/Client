@@ -35,7 +35,7 @@ export async function cancelApplication(id: string): Promise<LoanApplication> {
   return api.patch<LoanApplication>(`/applications/${id}/cancel`)
 }
 
-export type ApplicationReview = Pick<LoanApplication, 'id' | 'status'> & {
+export type ApplicationReview = Pick<LoanApplication, 'id' | 'status' | 'guarantee_id'> & {
   reviewer_id: string | null
   review_notes: string | null
   reviewed_at: string | null
@@ -51,4 +51,8 @@ export function getReviews() {
  */
 export async function disburseApplication(id: string): Promise<LoanApplication> {
   return api.patch<LoanApplication>(`/applications/${id}/disburse`)
+}
+
+export function confirmGuaranteeReturn(applicationId: string) {
+  return api.patch<LoanApplication>(`/applications/${applicationId}/guarantee-return`)
 }
