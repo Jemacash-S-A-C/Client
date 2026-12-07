@@ -75,6 +75,7 @@ export async function valuateDevice(data: {
   model: string
   manufacture_year: string
   processor: string
+  gpu_name?: string
   ram: string
   storage: string
   battery_health?: string

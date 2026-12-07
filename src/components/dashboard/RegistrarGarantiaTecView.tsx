@@ -137,6 +137,7 @@ type Step1 = {
 }
 
 type Step2 = {
+  gpu_name?: string
   condition: string
   processor: string          // known value | UNKNOWN_PROCESSOR | ''
   processor_custom: string   // used when processor === UNKNOWN_PROCESSOR
@@ -362,6 +363,7 @@ export function RegistrarGarantiaTecView({
       model:         effectiveModel(s1),
       year:          s1.manufacture_year,
       processor:     procLabel,
+      gpu:           s1.device_category === 'desktop' ? s2.gpu_name?.trim() : undefined,
       ram:           s2.ram,
       storage:       s2.storage,
       battery:       CATEGORY_HAS_BATTERY[cat] ? s2.battery_health : '',
@@ -386,6 +388,7 @@ export function RegistrarGarantiaTecView({
         model:            effectiveModel(s1),
         manufacture_year: s1.manufacture_year,
         processor:        procLabel,
+        gpu_name:         s1.device_category === 'desktop' ? s2.gpu_name?.trim() : undefined,
         ram:              s2.ram,
         storage:          s2.storage,
         battery_health:   CATEGORY_HAS_BATTERY[cat] ? s2.battery_health : undefined,
@@ -429,6 +432,7 @@ export function RegistrarGarantiaTecView({
         model:            fresh.model || effectiveModel(s1),
         manufacture_year: fresh.manufacture_year || s1.manufacture_year,
         processor:        fresh.specs?.cpu_name || declaredProc,
+        gpu_name:         fresh.specs?.gpu_name || (s1.device_category === 'desktop' ? s2.gpu_name?.trim() : undefined),
         ram:              fresh.specs?.total_ram_gb ? `${fresh.specs.total_ram_gb}GB` : s2.ram,
         storage:          fresh.specs?.primary_disk_size_gb ? `${fresh.specs.primary_disk_size_gb}GB` : s2.storage,
         battery_health:   CATEGORY_HAS_BATTERY[cat] ? s2.battery_health : undefined,
@@ -528,6 +532,7 @@ export function RegistrarGarantiaTecView({
     const cat   = s1.device_category as DeviceCategory
     const specs: Record<string, string> = {
       processor: s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom.trim() : s2.processor,
+      ...(s1.device_category === 'desktop' && s2.gpu_name?.trim() ? { gpu_name: s2.gpu_name.trim() } : {}),
       ram:       s2.ram,
       storage:   s2.storage,
     }
@@ -1026,6 +1031,13 @@ export function RegistrarGarantiaTecView({
           )}
         </FieldRow>
 
+        {s1.device_category === 'desktop' && (
+          <FieldRow label="Tarjeta gráfica">
+            <input className={styles.reg_input} value={s2.gpu_name ?? ''} maxLength={200}
+              placeholder="Por ejemplo, NVIDIA GeForce RTX 5060"
+              onChange={e => setS2(p => ({ ...p, gpu_name: e.target.value }))} />
+          </FieldRow>
+        )}
         {/* ── RAM ── */}
         <FieldRow label={t('regGar.step1.ram')} required>
           <div className={styles.reg_pills}>
@@ -1238,7 +1250,9 @@ export function RegistrarGarantiaTecView({
               <div className={styles.reg_info_box} style={{ borderColor: '#0f7d3f', background: '#f0fdf4', marginBottom: '0.75rem' }}>
                 <IconShield />
                 <p style={{ color: '#0f7d3f', margin: 0 }}>
-                  ✓ Dispositivo verificado — las fotos corresponden al {effectiveBrand(s1)} {effectiveModel(s1)} declarado.
+                  {s1.device_category === 'desktop'
+                    ? 'Las fotos son compatibles con la PC declarada. El auditor técnico identifica los componentes internos.'
+                    : `✓ Dispositivo verificado — las fotos corresponden al ${effectiveBrand(s1)} ${effectiveModel(s1)} declarado.`}
                 </p>
               </div>
             ) : (

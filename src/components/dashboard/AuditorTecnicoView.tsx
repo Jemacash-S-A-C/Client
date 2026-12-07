@@ -162,7 +162,7 @@ export function AuditorTecnicoView({
       }
 
       // If AI was already run for this guarantee, just show cached data
-      if (g.ai_resale_value) {
+      if (g.ai_resale_value && g.device_category !== 'desktop') {
         await sleep(300)
         add({ time: nowTime(), text: 'Valuación IA previa encontrada. Recuperando resultados...', type: 'normal' })
         const cached: AiValuationResult = {
@@ -200,7 +200,8 @@ export function AuditorTecnicoView({
           brand:            g.brand ?? '',
           model:            g.model ?? '',
           manufacture_year: g.manufacture_year ?? '',
-          processor:        g.specs?.processor ?? '',
+          processor:        g.specs?.cpu_name || g.specs?.processor || '',
+          gpu_name:         g.specs?.gpu_name,
           ram:              g.specs?.ram ?? '',
           storage:          g.specs?.storage ?? '',
           battery_health:   g.specs?.battery_health,
