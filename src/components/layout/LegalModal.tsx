@@ -38,7 +38,7 @@ function Terminos() {
       </ul>
 
       <h3>4. Condiciones del préstamo</h3>
-      <p>Los préstamos tienen un monto mínimo de <strong>S/ 100</strong> y un máximo de <strong>S/ 50,000</strong>. La tasa de interés mensual aplicable es del <strong>1.25% (TEA 16.08%)</strong> bajo el sistema de amortización francesa. Los plazos disponibles son 12, 24, 36 y 48 meses.</p>
+      <p>Los préstamos tienen un monto mínimo de <strong>S/ 100</strong> y un máximo de <strong>S/ 50,000</strong>. La tasa de interés mensual aplicable es del <strong>1.25% (TEA 16.08%)</strong> bajo el sistema de amortización francesa. Puedes elegir 1, 2 o 3 meses. Para montos mayores a S/ 2,500 también están disponibles los plazos de 4 y 5 meses.</p>
 
       <h3>5. Garantías</h3>
       <p>El solicitante deberá registrar un bien mueble como garantía. El monto del préstamo no podrá exceder el 80% del valor tasado de la garantía. Jemacash se reserva el derecho de verificar y rechazar garantías que no cumplan con los estándares de calidad requeridos.</p>

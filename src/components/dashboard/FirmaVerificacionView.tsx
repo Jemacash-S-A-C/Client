@@ -147,6 +147,16 @@ export function FirmaVerificacionView({
   /** Locally resolved amount — used when resuming directly to firma without passing through tasacion */
   const [resolvedAmount, setResolvedAmount] = useState<number | null>(approvedAmount ?? null)
 
+  const [termMonths, setTermMonths] = useState<number | null>(null)
+  useEffect(() => {
+    let active = true
+    setTermMonths(null)
+    if (applicationId) getApplication(applicationId).then(app => {
+      if (active) setTermMonths(app.term_months)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [applicationId])
+
   // Detect already-signed applications (resume save point: firma)
   useEffect(() => {
     if (!applicationId) return
@@ -286,7 +296,7 @@ export function FirmaVerificacionView({
               </div>
               <div className={styles.frm_summary_vals}>
                 <div><span>{t('firma.summary.amount')}</span><strong>S/ {displayAmount}</strong></div>
-                <div><span>{t('firma.summary.term')}</span><strong>{t('firma.summary.months')}</strong></div>
+                <div><span>{t('firma.summary.term')}</span><strong>{termMonths == null ? '—' : t('loan.months', { count: termMonths })}</strong></div>
                 <div><span>{t('firma.summary.tea')}</span><strong>18.5%</strong></div>
               </div>
             </div>

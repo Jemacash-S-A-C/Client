@@ -152,7 +152,7 @@ export function MisSolicitudesView({ onDetalle }: Props) {
                   </div>
                   <strong className={styles.historial_name}>{t('solicitudes.loan.personal')}</strong>
                   <span className={styles.historial_amount}>S/ {fmtAmount(Number(app.amount))}</span>
-                  <span className={styles.historial_note}>{app.term_months} meses · {shortId(app.id)}</span>
+                  <span className={styles.historial_note}>{t('loan.months', { count: app.term_months })} · {shortId(app.id)}</span>
                   <div className={styles.historial_card_footer}>
                     <span>{t('solicitudes.viewDetail')}</span>
                   </div>
@@ -188,7 +188,7 @@ export function MisSolicitudesView({ onDetalle }: Props) {
                     </span>
                     <div className={styles.sol_row_info}>
                       <strong>{t('solicitudes.loan.personal')}</strong>
-                      <span>S/ {fmtAmount(Number(app.amount))} · {app.term_months} meses · {shortId(app.id)}</span>
+                      <span>S/ {fmtAmount(Number(app.amount))} · {t('loan.months', { count: app.term_months })} · {shortId(app.id)}</span>
                     </div>
                     <span
                       className={styles.sol_status_badge}

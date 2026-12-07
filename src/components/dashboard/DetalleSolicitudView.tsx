@@ -255,7 +255,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
             </div>
 
             <div className={styles.summary_meta}>
-              <div><span>{t('detalle.term')}</span><strong>{t('detalle.months', { n: app.term_months })}</strong></div>
+              <div><span>{t('detalle.term')}</span><strong>{t('loan.months', { count: app.term_months })}</strong></div>
               <div><span>{t('detalle.created')}</span><strong>{fmtShort(app.created_at)}</strong></div>
               <div><span>{t('detalle.fullId')}</span><strong className={styles.mono}>{app.id.slice(0, 16).toUpperCase()}…</strong></div>
             </div>
@@ -433,7 +433,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
                 </div>
                 <div className={styles.finance_row}>
                   <span>{t('detalle.finance.term')}</span>
-                  <strong>{t('detalle.months', { n: app.term_months })}</strong>
+                  <strong>{t('loan.months', { count: app.term_months })}</strong>
                 </div>
                 <div className={styles.finance_row}>
                   <span>{t('detalle.finance.monthlyQuota')}</span>

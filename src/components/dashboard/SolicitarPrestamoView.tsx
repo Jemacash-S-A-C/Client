@@ -1,3 +1,4 @@
+import { LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,15 +13,13 @@ import { createApplication, updateApplication, submitApplication, getApplication
 import { getGuarantees } from '../../services/guarantee.service'
 import type { Guarantee } from '../../types/api.types'
 
-type Plazo = 12 | 24 | 36 | 48
 
 const TASA_MENSUAL = 0.0125
 const MIN_AMOUNT = 100
-const PLAZO_MIN_AMOUNT: Record<number, number> = { 12: 0, 24: 4000, 36: 4000, 48: 4000 }
 const MAX_AMOUNT = 50000
 const SEGURO = 15
 
-function calcCuota(monto: number, meses: Plazo): number {
+function calcCuota(monto: number, meses: LoanTerm): number {
   const r = TASA_MENSUAL
   const n = meses
   return (monto * r) / (1 - Math.pow(1 + r, -n))
@@ -54,7 +53,7 @@ export function SolicitarPrestamoView({
   const { t } = useTranslation()
   const { fmtMonthShort } = useLocaleFormat()
   const [amount, setAmount] = useState(15000)
-  const [plazo, setPlazo] = useState<Plazo>(12)
+  const [plazo, setPlazo] = useState<LoanTerm>(1)
   const [selectedGuaranteeId, setSelectedGuaranteeId] = useState<string | null>(null)
   const [guarantees, setGuarantees] = useState<Guarantee[]>([])
   const [loadingGuarantees, setLoadingGuarantees] = useState(true)
@@ -69,9 +68,9 @@ export function SolicitarPrestamoView({
     if (!applicationId) return
     getApplication(applicationId)
       .then((app) => {
-        setAmount(Math.round(Number(app.amount)))
+        setAmount(Number(app.amount))
         const months = Number(app.term_months)
-        if ([12, 24, 36, 48].includes(months)) setPlazo(months as Plazo)
+        setPlazo(isAvailableTerm(months, Number(app.amount)) ? months : 3)
         if (app.guarantee_id) setDraftGuaranteeId(app.guarantee_id)
       })
       .catch(() => {})
@@ -108,7 +107,7 @@ export function SolicitarPrestamoView({
   }, [selectedGuaranteeId])
 
   useEffect(() => {
-    if (plazo !== 12 && amount < 4000) setPlazo(12)
+    if (!isAvailableTerm(plazo, amount)) setPlazo(3)
   }, [amount, plazo])
 
   const cuota = amount > 0 ? calcCuota(amount, plazo) : 0
@@ -149,8 +148,9 @@ export function SolicitarPrestamoView({
   }
 
   // Tentative schedule month labels
-  const scheduleMonths = Array.from({ length: Math.min(2, plazo) }, (_, i) => {
+  const scheduleMonths = Array.from({ length: plazo }, (_, i) => {
     const d = new Date()
+    d.setDate(1)
     d.setMonth(d.getMonth() + i + 1)
     return fmtMonthShort(d)
   })
@@ -217,19 +217,18 @@ export function SolicitarPrestamoView({
           <div className={styles.sol_plazo_section}>
             <span className={styles.sol_plazo_label}>{t('solicitar.simulator.termLabel')}</span>
             <div className={styles.sol_plazo_pills}>
-              {([12, 24, 36, 48] as Plazo[]).map((m) => {
-                const minRequired = PLAZO_MIN_AMOUNT[m] ?? 0
-                const plazoDisabled = loading || amount < minRequired
+              {LOAN_TERMS.map((m) => {
+                const plazoDisabled = loading || !isAvailableTerm(m, amount)
                 return (
                   <button
                     key={m}
                     type="button"
-                    className={`${styles.sol_plazo_pill} ${plazo === m ? styles.sol_plazo_pill_active : ''} ${plazoDisabled && m !== 12 ? styles.sol_plazo_pill_disabled : ''}`}
+                    className={`${styles.sol_plazo_pill} ${plazo === m ? styles.sol_plazo_pill_active : ''} ${plazoDisabled ? styles.sol_plazo_pill_disabled : ''}`}
                     onClick={() => !plazoDisabled && setPlazo(m)}
                     disabled={plazoDisabled}
-                    title={plazoDisabled && m !== 12 ? `Disponible desde S/ 4,000` : undefined}
+                    title={!isAvailableTerm(m, amount) ? t('solicitar.simulator.longTermHint') : undefined}
                   >
-                    {t('solicitar.simulator.months', { m })}
+                    {t('loan.months', { count: m })}
                   </button>
                 )
               })}
@@ -348,7 +347,7 @@ export function SolicitarPrestamoView({
             </div>
             <div className={styles.sol_summary_row}>
               <span>{t('solicitar.summary.termLabel')}</span>
-              <strong>{plazo} meses</strong>
+              <strong>{t('loan.months', { count: plazo })}</strong>
             </div>
             <div className={styles.sol_summary_row}>
               <span>{t('solicitar.summary.rateLabel')}</span>
@@ -379,10 +378,6 @@ export function SolicitarPrestamoView({
                 <strong>S/ {Math.round(cuota).toLocaleString('es-PE')}</strong>
               </div>
             ))}
-            <div className={styles.sol_schedule_row}>
-              <span className={styles.sol_dot_light} />
-              <span className={styles.sol_schedule_rest}>{t('solicitar.summary.remaining', { count: plazo - 2 })}</span>
-            </div>
           </div>
 
           {!selectedGuaranteeId && !loadingGuarantees && (

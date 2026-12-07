@@ -1,3 +1,4 @@
+import { LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../utils/loanTerms'
 import { useEffect, useState } from "react";
 import personImg from "../assets/partner_logos/persona.png";
 import styles from "./Home.module.css";
@@ -6,10 +7,8 @@ import styles from "./Home.module.css";
 const TASA_MENSUAL = 0.0125
 const SIM_MIN = 100
 const SIM_MAX = 50000
-const PLAZO_MIN_AMOUNT: Record<number, number> = { 12: 0, 24: 4000, 36: 4000, 48: 4000 }
-type SimPlazo = 12 | 24 | 36 | 48
 
-function calcCuota(monto: number, meses: SimPlazo): number {
+function calcCuota(monto: number, meses: LoanTerm): number {
   const r = TASA_MENSUAL
   return (monto * r) / (1 - Math.pow(1 + r, -meses))
 }
@@ -90,10 +89,10 @@ interface HomeProps {
 
 function Home({ onRegister }: HomeProps) {
   const [amount, setAmount] = useState(15000)
-  const [plazo, setPlazo]   = useState<SimPlazo>(12)
+  const [plazo, setPlazo]   = useState<LoanTerm>(1)
 
   useEffect(() => {
-    if (plazo !== 12 && amount < 4000) setPlazo(12)
+    if (!isAvailableTerm(plazo, amount)) setPlazo(3)
   }, [amount, plazo])
 
   const cuota    = calcCuota(amount, plazo)
@@ -140,17 +139,16 @@ function Home({ onRegister }: HomeProps) {
             <div className={styles.loan_plazo_row}>
               <small>PLAZO DE PAGO</small>
               <div className={styles.loan_pills}>
-                {([12, 24, 36, 48] as SimPlazo[]).map((m) => {
-                  const minReq   = PLAZO_MIN_AMOUNT[m] ?? 0
-                  const disabled = amount < minReq
+                {LOAN_TERMS.map((m) => {
+                  const disabled = !isAvailableTerm(m, amount)
                   return (
                     <button
                       key={m}
                       type="button"
-                      className={`${styles.loan_pill} ${plazo === m ? styles.loan_pill_active : ""} ${disabled && m !== 12 ? styles.loan_pill_disabled : ""}`}
+                      className={`${styles.loan_pill} ${plazo === m ? styles.loan_pill_active : ""} ${disabled ? styles.loan_pill_disabled : ""}`}
                       onClick={() => !disabled && setPlazo(m)}
                       disabled={disabled}
-                      title={disabled && m !== 12 ? "Disponible desde S/ 4,000" : undefined}
+                      title={disabled ? "Disponible para montos mayores a S/ 2,500" : undefined}
                     >
                       {m}m
                     </button>
@@ -166,7 +164,7 @@ function Home({ onRegister }: HomeProps) {
               </div>
               <div>
                 <small>PLAZO</small>
-                <strong>{plazo} meses</strong>
+                <strong>{plazo} {plazo === 1 ? 'mes' : 'meses'}</strong>
               </div>
             </div>
             <button type="button" className={styles.loan_cta} onClick={onRegister}>Iniciar solicitud ahora</button>

@@ -244,7 +244,7 @@ function ResumeCard({
         <strong className={styles.resume_title}>{t('resumen.resume.title')}</strong>
         <p className={styles.resume_step}>{t(cfg.stepKey)}</p>
         <span className={styles.resume_meta}>
-          {shortAmt} · {app.term_months} {t('resumen.resume.months')}
+          {shortAmt} · {t('loan.months', { count: app.term_months })}
         </span>
       </div>
 
