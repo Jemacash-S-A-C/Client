@@ -166,10 +166,6 @@ function FieldRow({
   )
 }
 
-function isUnknownModel(s1: Step1): boolean {
-  return s1.brand === UNKNOWN_BRAND || s1.model === UNKNOWN_MODEL
-}
-
 function effectiveBrand(s1: Step1): string {
   return s1.brand === UNKNOWN_BRAND ? s1.custom_brand.trim() : s1.brand
 }
@@ -497,7 +493,6 @@ export function RegistrarGarantiaTecView({
     if (CATEGORY_HAS_BATTERY[cat])                specs.battery_health    = s2.battery_health
     if (s1.imei)                                  specs.imei              = s1.imei
     if (s1.is_reconditioned)                      specs.is_reconditioned  = 'true'
-    if (isUnknownModel(s1))                       specs.needs_verification = 'true'
     return {
       type:             'tecnologia',
       name,
@@ -715,7 +710,6 @@ export function RegistrarGarantiaTecView({
     const yearOptions = buildYearOptions(s1.device_category, s1.brand, s1.model)
     const [yearMin, yearMax] = getYearRange(s1.device_category, s1.brand, s1.model)
     const showYearRange = s1.model !== '' && s1.model !== UNKNOWN_MODEL && s1.brand !== UNKNOWN_BRAND
-    const unknown = isUnknownModel(s1)
 
     return (
       <div className={styles.reg_step_body}>
@@ -852,14 +846,6 @@ export function RegistrarGarantiaTecView({
             )}
           </FieldRow>
         </div>
-
-        {/* Unknown model warning */}
-        {unknown && (
-          <div className={styles.reg_warn_box}>
-            <IconAlert />
-            <p dangerouslySetInnerHTML={{ __html: t('regGar.step0.unknownWarning') }} />
-          </div>
-        )}
 
         <div className={styles.reg_two_col}>
           {/* ── Year ── */}
@@ -1191,7 +1177,6 @@ export function RegistrarGarantiaTecView({
     const condLabelStr = condLabel ? t(condLabel.labelKey) : s2.condition
     const brand        = effectiveBrand(s1)
     const model        = effectiveModel(s1)
-    const unknown      = isUnknownModel(s1)
     const cat          = s1.device_category as DeviceCategory
     const procLabel    = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom : s2.processor
     const hasBattery   = !cat || CATEGORY_HAS_BATTERY[cat]
@@ -1449,7 +1434,7 @@ export function RegistrarGarantiaTecView({
               <div><span>{t('regGar.step3.summary.device')}</span><strong>{catLabel}</strong></div>
               <div>
                 <span>{t('regGar.step3.summary.brand')}</span>
-                <strong>{brand} {model}{unknown ? ' *' : ''}</strong>
+                <strong>{brand} {model}</strong>
               </div>
               <div><span>{t('regGar.step3.summary.year')}</span><strong>{s1.manufacture_year}</strong></div>
               <div><span>{t('regGar.step3.summary.serial')}</span><strong>{s1.serial_number}</strong></div>
@@ -1503,11 +1488,6 @@ export function RegistrarGarantiaTecView({
               </div>
             )}
 
-            {unknown && (
-              <p className={styles.reg_summary_unknown}>
-                {t('regGar.step3.summary.unknownNote')}
-              </p>
-            )}
           </div>
         )}
 

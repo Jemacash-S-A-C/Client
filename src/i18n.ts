@@ -430,11 +430,10 @@ const resources = {
       'regGar.step0.unknownBrand': 'Otra marca (ingreso manual)',
       'regGar.step0.brandPlaceholder': 'Ej: Toshiba, TCL, ZTE…',
       'regGar.step0.selectModel': 'Seleccionar modelo…',
-      'regGar.step0.unknownModel': 'Otro modelo (desconocido)',
+      'regGar.step0.unknownModel': 'Otro modelo',
       'regGar.step0.modelPlaceholder': 'Describir el modelo…',
       'regGar.step0.selectTypeFirst': 'Primero selecciona un tipo',
       'regGar.step0.selectBrandFirst': 'Primero selecciona una marca',
-      'regGar.step0.unknownWarning': 'Modelo no registrado en nuestro catálogo. Esta garantía requerirá <strong>verificación adicional</strong> por parte de nuestro equipo técnico antes de quedar activa.',
       'regGar.step0.year': 'Año de fabricación',
       'regGar.step0.selectYear': 'Seleccionar año…',
       'regGar.step0.yearRange': 'Rango válido: {{min}} – {{max}}',
@@ -509,7 +508,6 @@ const resources = {
       'regGar.step3.summary.photos': 'Fotos adjuntas',
       'regGar.step3.summary.reconditioned': 'Estado extra',
       'regGar.step3.summary.reconditionedValue': 'Reacondicionado',
-      'regGar.step3.summary.unknownNote': '* Modelo no registrado — requiere verificación adicional por nuestro equipo',
       'regGar.step3.legal': 'Al registrar esta garantía confirmas que eres el propietario legítimo del dispositivo, que la información proporcionada es verídica y que autorizas a Jemacash a retenerlo como respaldo crediticio en caso de incumplimiento, conforme a la normativa SBS Perú.',
 
       // ── AI Valuation ─────────────────────────────────────────────────────
@@ -1303,11 +1301,10 @@ const resources = {
       'regGar.step0.unknownBrand': 'Other brand (manual entry)',
       'regGar.step0.brandPlaceholder': 'e.g. Toshiba, TCL, ZTE…',
       'regGar.step0.selectModel': 'Select model…',
-      'regGar.step0.unknownModel': 'Other model (unknown)',
+      'regGar.step0.unknownModel': 'Other model',
       'regGar.step0.modelPlaceholder': 'Describe the model…',
       'regGar.step0.selectTypeFirst': 'Select a type first',
       'regGar.step0.selectBrandFirst': 'Select a brand first',
-      'regGar.step0.unknownWarning': 'Model not found in our catalog. This collateral will require <strong>additional verification</strong> by our technical team before becoming active.',
       'regGar.step0.year': 'Year of manufacture',
       'regGar.step0.selectYear': 'Select year…',
       'regGar.step0.yearRange': 'Valid range: {{min}} – {{max}}',
@@ -1377,7 +1374,6 @@ const resources = {
       'regGar.step3.summary.photos': 'Attached photos',
       'regGar.step3.summary.reconditioned': 'Extra status',
       'regGar.step3.summary.reconditionedValue': 'Refurbished',
-      'regGar.step3.summary.unknownNote': '* Model not registered — requires additional verification by our team',
       'regGar.step3.legal': 'By registering this collateral you confirm that you are the legitimate owner of the device, that the information provided is truthful, and that you authorize Jemacash to retain it as credit backing in case of default, in accordance with SBS Peru regulations.',
 
       // ── AI Valuation ─────────────────────────────────────────────────────
