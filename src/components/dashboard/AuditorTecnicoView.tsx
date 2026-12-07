@@ -1,3 +1,4 @@
+import { prepareValuationPhotos } from '../../utils/valuationPhotos'
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconShield, IconCheck } from './icons'
@@ -22,23 +23,6 @@ function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
-function compressImage(dataUrl: string, maxSide = 512, quality = 0.55): Promise<string> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1))
-      const w = Math.round(img.width * scale)
-      const h = Math.round(img.height * scale)
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
-      resolve(canvas.toDataURL('image/jpeg', quality))
-    }
-    img.onerror = () => resolve(dataUrl)
-    img.src = dataUrl
-  })
-}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -209,10 +193,7 @@ export function AuditorTecnicoView({
       add({ time: nowTime(), text: 'Buscando el precio más barato en internet (búsqueda web)...', type: 'active' })
 
       try {
-        const rawPhotos = g.photo_urls ?? []
-        const photos = rawPhotos.length > 0
-          ? await Promise.all(rawPhotos.map((p) => compressImage(p)))
-          : []
+        const photos = await prepareValuationPhotos(g.photo_urls ?? [])
 
         const result = await valuateDevice({
           device_category:  g.device_category ?? 'laptop',

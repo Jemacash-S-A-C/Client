@@ -1,3 +1,4 @@
+import { prepareValuationPhotos } from '../../utils/valuationPhotos'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createDraftGuarantee, createGuarantee, confirmGuarantee, valuateDevice, updateGuaranteeAi, getGuarantee } from '../../services/guarantee.service'
@@ -80,23 +81,6 @@ function IconAlert() {
 
 // ── Image compression (same as AuditorTecnicoView) ───────────────────────────
 
-function compressImage(dataUrl: string, maxSide = 512, quality = 0.55): Promise<string> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1))
-      const w = Math.round(img.width * scale)
-      const h = Math.round(img.height * scale)
-      const canvas = document.createElement('canvas')
-      canvas.width  = w
-      canvas.height = h
-      canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
-      resolve(canvas.toDataURL('image/jpeg', quality))
-    }
-    img.onerror = () => resolve(dataUrl)
-    img.src = dataUrl
-  })
-}
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -393,10 +377,7 @@ export function RegistrarGarantiaTecView({
     const keyAtStart = computeSpecsKey()
     try {
       const cat       = s1.device_category as DeviceCategory
-      const rawPhotos = [...s3.photos.values()]
-      const photos    = rawPhotos.length > 0
-        ? await Promise.all(rawPhotos.map((p) => compressImage(p)))
-        : []
+      const photos = await prepareValuationPhotos(PHOTO_SLOTS.map(slot => s3.photos.get(slot.id)).filter((url): url is string => Boolean(url)))
       const procLabel = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom.trim() : s2.processor
 
       const result = await valuateDevice({
@@ -440,10 +421,7 @@ export function RegistrarGarantiaTecView({
   async function revaluateWithAudit(fresh: Awaited<ReturnType<typeof getGuarantee>>) {
     try {
       const cat       = s1.device_category as DeviceCategory
-      const rawPhotos = [...s3.photos.values()]
-      const photos    = rawPhotos.length > 0
-        ? await Promise.all(rawPhotos.map((p) => compressImage(p)))
-        : []
+      const photos = await prepareValuationPhotos(PHOTO_SLOTS.map(slot => s3.photos.get(slot.id)).filter((url): url is string => Boolean(url)))
       const declaredProc = s2.processor === UNKNOWN_PROCESSOR ? s2.processor_custom.trim() : s2.processor
       const result = await valuateDevice({
         device_category:  s1.device_category,
@@ -460,7 +438,7 @@ export function RegistrarGarantiaTecView({
       })
       setAiResult(result)
       setAiState('done')
-      setAiVerified(true)
+      setAiVerified(result.device_match_valid)
       setValuatedKey(computeSpecsKey())
       aiSavedRef.current = false // re-save: persist the verified valuation to the draft
     } catch {
@@ -691,15 +669,8 @@ export function RegistrarGarantiaTecView({
     }
     if (step === 2) return s3.photos.size >= 3
     if (step === 3) {
-      // AI must finish before anything else
-      const aiDone = aiState === 'done' || aiState === 'failed'
-      if (!aiDone) return false
-      if (aiState === 'done' && aiResult) {
-        // Photos must match the declared device
-        if (!aiResult.device_match_valid) return false
-        // Resale value must meet the S/ 350 minimum
-        if (aiResult.resale_value_pen < 350) return false
-      }
+      if (aiState !== 'done' || !aiResult?.device_match_valid || aiResult.resale_value_pen < 350) return false
+      if (valuatedKey !== computeSpecsKey()) return false
       // Laptops and desktops require a passed hardware audit before registering
       const requiresAudit = s1.device_category === 'laptop' || s1.device_category === 'desktop'
       if (requiresAudit) return auditVerified === 'verified'
@@ -1274,7 +1245,10 @@ export function RegistrarGarantiaTecView({
               <div className={styles.reg_warn_box} style={{ marginBottom: '0.75rem' }}>
                 <IconAlert />
                 <div style={{ flex: 1 }}>
-                  <strong style={{ display: 'block', marginBottom: '0.3rem' }}>Dispositivo no verificado</strong>
+                  <strong style={{ display: 'block', marginBottom: '0.3rem' }}>
+                    {aiResult.photo_verification_pending || aiResult.match_rejection_reason?.startsWith('No se pudieron verificar las fotos.')
+                      ? 'Verificación de fotos pendiente' : 'Dispositivo no verificado'}
+                  </strong>
                   <p style={{ margin: 0 }}>
                     {aiResult.match_rejection_reason ?? 'Las fotos no corresponden al modelo declarado. Sube fotos claras y nítidas del dispositivo correcto.'}
                   </p>

@@ -75,6 +75,7 @@ export type AiValuationResult = {
   reasoning: string
   visual_condition: string
   device_match_valid: boolean
+  photo_verification_pending?: boolean
   match_rejection_reason?: string
 }
 
