@@ -1,4 +1,4 @@
-import { MAX_LOAN_AMOUNT } from '../../utils/loanTerms'
+import { collateralLoanLimit } from '../../utils/loanTerms'
 import { prepareValuationPhotos } from '../../utils/valuationPhotos'
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -172,7 +172,7 @@ export function AuditorTecnicoView({
           condition_score:      Number(g.ai_condition_score) || 7,
           market_value_pen:     Number(g.ai_market_value) || 0,
           resale_value_pen:     Number(g.ai_resale_value) || 0,
-          max_loan_pen:         Math.min(MAX_LOAN_AMOUNT, Number(g.ai_max_loan) || 0),
+          max_loan_pen:         collateralLoanLimit(Number(g.ai_resale_value)),
         }
         if (!cancelled) setAiResult(cached)
         await showResultLines(add, cached)

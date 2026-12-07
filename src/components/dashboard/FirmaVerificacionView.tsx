@@ -165,7 +165,7 @@ export function FirmaVerificacionView({
   }, [applicationId, onSubmitted])
 
   // When resuming directly to this view (approvedAmount prop is absent), fetch the
-  // approved amount from the evaluation or, as a fallback, the guarantee's ai_max_loan.
+  // approved amount from the evaluation or, as a fallback, the requested amount.
   useEffect(() => {
     if (approvedAmount != null || !applicationId) return
     getEvaluation(applicationId)
@@ -173,10 +173,10 @@ export function FirmaVerificacionView({
         if (ev.approved_amount != null) setResolvedAmount(Number(ev.approved_amount))
       })
       .catch(() => {
-        // Fallback: read from the application's guarantee
+        // Fallback: read from the application
         getApplication(applicationId)
           .then(app => {
-            const v = app.guarantee?.ai_max_loan
+            const v = app.amount
             if (v != null) setResolvedAmount(Number(v))
           })
           .catch(() => { /* display '—' */ })

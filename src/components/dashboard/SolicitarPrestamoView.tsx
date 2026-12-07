@@ -1,4 +1,4 @@
-import { calcCuota, CURRENT_MONTHLY_RATE, applicationRate, MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
+import { calcCuota, CURRENT_MONTHLY_RATE, applicationRate, collateralLoanLimit, MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -87,8 +87,9 @@ export function SolicitarPrestamoView({
 
   const selectedGuarantee = guarantees.find((g) => g.id === selectedGuaranteeId) ?? null
 
-  const guaranteeLimit = Number(selectedGuarantee?.ai_max_loan) || Number(selectedGuarantee?.ai_resale_value) || Number(selectedGuarantee?.estimated_value) || MAX_LOAN_AMOUNT
-  const dynamicMax = Math.min(MAX_LOAN_AMOUNT, guaranteeLimit)
+  const dynamicMax = selectedGuarantee
+    ? collateralLoanLimit(Number(selectedGuarantee.ai_resale_value ?? selectedGuarantee.estimated_value))
+    : MAX_LOAN_AMOUNT
   const dynamicMin = MIN_AMOUNT
   const amount = Math.min(requestedAmount, dynamicMax)
 
@@ -383,7 +384,7 @@ export function SolicitarPrestamoView({
             type="button"
             className={styles.sol_submit_btn}
             onClick={handleSubmit}
-            disabled={loading || !selectedGuaranteeId}
+            disabled={loading || !selectedGuaranteeId || amount < MIN_AMOUNT}
           >
             {loading
               ? t('solicitar.submitting')

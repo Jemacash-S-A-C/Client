@@ -1,4 +1,4 @@
-import { MAX_LOAN_AMOUNT } from '../../utils/loanTerms'
+import { collateralLoanLimit } from '../../utils/loanTerms'
 import { prepareValuationPhotos } from '../../utils/valuationPhotos'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -278,7 +278,7 @@ export function RegistrarGarantiaTecView({
   const [aiState, setAiState]   = useState<AiState>(_restoredAiResult ? 'done' : 'idle')
   const [aiError, setAiError] = useState('')
   const [aiResult, setAiResult] = useState<AiValuationResult | null>(() => _restoredAiResult && ({
-    ..._restoredAiResult, max_loan_pen: Math.min(_restoredAiResult.max_loan_pen, MAX_LOAN_AMOUNT),
+    ..._restoredAiResult, max_loan_pen: collateralLoanLimit(_restoredAiResult.resale_value_pen),
   }))
   const aiRef = useRef<{ cancelled: boolean; started: boolean }>({ cancelled: false, started: false })
   /** Specs snapshot used for the last successful valuation. Lets us reuse the

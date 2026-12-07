@@ -18,3 +18,8 @@ export type LoanTerm = (typeof LOAN_TERMS)[number]
 export function isAvailableTerm(months: number, amount: number): months is LoanTerm {
   return Number.isInteger(months) && months >= 1 && months <= (amount > 2500 ? 5 : 3)
 }
+
+export function collateralLoanLimit(value: number) {
+  const cents = Math.round(value * 100)
+  return Math.min(MAX_LOAN_AMOUNT, Math.floor(cents * 9 / 10) / 100)
+}
