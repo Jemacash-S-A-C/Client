@@ -1,6 +1,7 @@
 // ── Backend response shapes ───────────────────────────────────────────────────
 
 export type UserProfile = {
+  role: 'member' | 'moderator' | 'admin'
   id: string
   full_name: string
   email: string
@@ -154,7 +155,7 @@ export type UserSession = {
   email: string
   phone: string | null
   initials: string
-  role: string          // always 'Miembro'
+  role: string
   identifier: string    // = email
 }
 
@@ -165,7 +166,7 @@ export function profileToSession(profile: UserProfile): UserSession {
     email: profile.email,
     phone: profile.phone,
     initials: profile.initials,
-    role: 'Miembro',
+    role: { member: 'Miembro', moderator: 'Moderador', admin: 'Administrador' }[profile.role],
     identifier: profile.email,
   }
 }
