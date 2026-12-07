@@ -78,7 +78,6 @@ export async function valuateDevice(data: {
   ram: string
   storage: string
   battery_health?: string
-  screen_size?: string
   condition: string
   is_reconditioned: boolean
   photos: string[]

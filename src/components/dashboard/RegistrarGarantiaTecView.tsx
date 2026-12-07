@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createDraftGuarantee, createGuarantee, confirmGuarantee, valuateDevice, updateGuaranteeAi, getGuarantee } from '../../services/guarantee.service'
 import type { AiValuationResult, GuaranteeSpecs } from '../../types/api.types'
-import { getAccessToken } from '../../utils/api'
+import { ApiError, getAccessToken } from '../../utils/api'
 import { IconShield, IconCheck } from './icons'
 import {
   DEVICE_CATALOG, getYearRange, buildYearOptions,
@@ -290,6 +290,7 @@ export function RegistrarGarantiaTecView({
   // Restore AI result from draft; never restore 'running' (user must re-trigger)
   const _restoredAiResult = (_d?.aiResult as AiValuationResult | undefined) ?? null
   const [aiState, setAiState]   = useState<AiState>(_restoredAiResult ? 'done' : 'idle')
+  const [aiError, setAiError] = useState('')
   const [aiResult, setAiResult] = useState<AiValuationResult | null>(_restoredAiResult)
   const aiRef = useRef<{ cancelled: boolean; started: boolean }>({ cancelled: false, started: false })
   /** true when AI result came from localStorage → skip re-running on step 3 entry */
@@ -387,6 +388,8 @@ export function RegistrarGarantiaTecView({
   }
 
   async function runValuation() {
+    const attempt = aiRef.current
+    setAiError('')
     const keyAtStart = computeSpecsKey()
     try {
       const cat       = s1.device_category as DeviceCategory
@@ -410,13 +413,14 @@ export function RegistrarGarantiaTecView({
         photos,
       })
 
-      if (!aiRef.current.cancelled) {
+      if (!attempt.cancelled && aiRef.current === attempt) {
         setAiResult(result)
         setAiState('done')
         setValuatedKey(keyAtStart)
       }
-    } catch {
-      if (!aiRef.current.cancelled) {
+    } catch (error) {
+      if (!attempt.cancelled && aiRef.current === attempt) {
+        setAiError(error instanceof ApiError && error.status !== 500 ? error.message : '')
         setAiState('failed')
       }
     }
@@ -1375,7 +1379,7 @@ export function RegistrarGarantiaTecView({
                 {t('regGar.step3.ai.failed')}
               </h3>
               <p style={{ fontSize: '0.92rem', color: '#475569', margin: '0 0 1.1rem', lineHeight: 1.55 }}>
-                {t('regGar.step3.ai.failedDesc')}
+                {aiError || t('regGar.step3.ai.failedDesc')}
               </p>
               <a
                 href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`}

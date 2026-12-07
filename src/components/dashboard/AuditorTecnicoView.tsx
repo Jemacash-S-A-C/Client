@@ -223,7 +223,6 @@ export function AuditorTecnicoView({
           ram:              g.specs?.ram ?? '',
           storage:          g.specs?.storage ?? '',
           battery_health:   g.specs?.battery_health,
-          screen_size:      g.specs?.screen_size,
           condition:        g.condition ?? 'bueno',
           is_reconditioned: g.specs?.is_reconditioned === 'true',
           photos,
