@@ -121,13 +121,13 @@ function SignaturePad({
 }
 
 export function FirmaVerificacionView({
-  onFinalize,
+  onSubmitted,
   onCancelApp,
   user,
   applicationId,
   approvedAmount,
 }: {
-  onFinalize: () => void
+  onSubmitted: () => void
   /** Cancel the entire loan application */
   onCancelApp?: () => void
   user: UserSession
@@ -139,8 +139,6 @@ export function FirmaVerificacionView({
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitDone, setSubmitDone] = useState(false)
-  const [autoApproved, setAutoApproved] = useState(false)
-  const [alreadySigned, setAlreadySigned] = useState(false)
   const [pendingSignature, setPendingSignature] = useState<string | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
   /** Base64 of the drawn signature — set after "Confirmar Firma", before actual submission */
@@ -161,14 +159,10 @@ export function FirmaVerificacionView({
   // Detect already-signed applications (resume save point: firma)
   useEffect(() => {
     if (!applicationId) return
-    getSignature(applicationId)
-      .then(() => {
-        setAlreadySigned(true)
-        setAutoApproved(true) // always show the pickup coordination card
-        setSubmitDone(true)
-      })
-      .catch(() => { /* no signature yet */ })
-  }, [applicationId])
+    let active = true
+    getSignature(applicationId).then(() => { if (active) onSubmitted() }).catch(() => {})
+    return () => { active = false }
+  }, [applicationId, onSubmitted])
 
   // When resuming directly to this view (approvedAmount prop is absent), fetch the
   // approved amount from the evaluation or, as a fallback, the guarantee's ai_max_loan.
@@ -191,7 +185,7 @@ export function FirmaVerificacionView({
   }, [applicationId])
 
   // Pad is locked once signature is captured or the form is done
-  const isSignedOrDone = alreadySigned || submitDone || !!capturedSignature
+  const isSignedOrDone = submitDone || !!capturedSignature
 
   const displayAmount = resolvedAmount != null
     ? resolvedAmount.toLocaleString('es-PE', { minimumFractionDigits: 2 })
@@ -243,9 +237,8 @@ export function FirmaVerificacionView({
         signature_base64: capturedSignature,
         document_urls: [],
       })
-      // Both approved and signed paths lead to pickup coordination — always show that card
-      setAutoApproved(true)
       setSubmitDone(true)
+      onSubmitted()
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Error al guardar la firma.')
       // Let user retry — clear captured so they can re-draw if needed
@@ -320,56 +313,7 @@ export function FirmaVerificacionView({
           {/* ── Right ── */}
           <div className={styles.frm_right}>
 
-            {submitDone ? (
-              autoApproved ? (
-                /* ── Auto-approved panel ── */
-                <div className={styles.frm_success_panel}>
-                  <div className={styles.frm_success_icon_wrap} style={{ background: '#0f7d3f' }}>
-                    <IconCheck />
-                  </div>
-                  <h2 className={styles.frm_success_title}>{t('firma.success.approved.title')}</h2>
-                  <p className={styles.frm_success_desc}>{t('firma.success.approved.desc')}</p>
-
-                  <div className={styles.frm_success_review_box}>
-                    <span className={styles.frm_success_review_label}>{t('firma.success.approved.whatNow')}</span>
-                    <ul className={styles.frm_success_review_list}>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.approved.item1')}</li>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.approved.item2')}</li>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.approved.item3')}</li>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.approved.item4')}</li>
-                    </ul>
-                  </div>
-
-                  <p className={styles.frm_success_time} style={{ background: '#f0f9f2', borderColor: '#d9f0da', color: '#0f7d3f' }}>
-                    <span className={styles.frm_success_clock}>📦</span>
-                    {t('firma.success.approved.time')}
-                  </p>
-                </div>
-              ) : (
-                /* ── Manual review panel ── */
-                <div className={styles.frm_success_panel}>
-                  <div className={styles.frm_success_icon_wrap} style={{ background: '#b45309' }}>
-                    <IconCheck />
-                  </div>
-                  <h2 className={styles.frm_success_title}>{t('firma.success.review.title')}</h2>
-                  <p className={styles.frm_success_desc}>{t('firma.success.review.desc')}</p>
-
-                  <div className={styles.frm_success_review_box}>
-                    <span className={styles.frm_success_review_label}>{t('firma.success.review.whatNow')}</span>
-                    <ul className={styles.frm_success_review_list}>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.review.item1')}</li>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.review.item2')}</li>
-                      <li><span className={styles.frm_success_check}><IconCheck /></span>{t('firma.success.review.item3')}</li>
-                    </ul>
-                  </div>
-
-                  <p className={styles.frm_success_time}>
-                    <span className={styles.frm_success_clock}>⏱</span>
-                    {t('firma.success.review.time')}
-                  </p>
-                </div>
-              )
-            ) : capturedSignature ? (
+            {capturedSignature ? (
               /* ── Step 2: signature captured, waiting for user to accept ── */
               <div className={styles.frm_captured_panel}>
                 <div className={styles.frm_captured_badge}>
@@ -437,17 +381,6 @@ export function FirmaVerificacionView({
             <span><IconShield /></span>
             <div><strong>{t('firma.seals.ssl')}</strong><span>{t('firma.seals.bit')}</span></div>
           </div>
-        </div>
-        <div className={styles.frm_actions_row}>
-          {submitDone && (
-            <button
-              type="button"
-              className={styles.frm_finalize_btn}
-              onClick={onFinalize}
-            >
-              {autoApproved ? t('firma.finalizeApproved') : t('firma.finalizeComplete')}
-            </button>
-          )}
         </div>
       </div>
 

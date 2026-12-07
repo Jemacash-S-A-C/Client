@@ -1,3 +1,6 @@
+import { getReviews, type ApplicationReview } from '../services/application.service'
+import { subscribeLive } from '../utils/live'
+import reviewStyles from '../components/dashboard/FirmaVerificacionView.module.css'
 import { type ReactElement, useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from './UserDashboard.module.css'
@@ -53,6 +56,7 @@ type ActiveView =
   | 'auditoria'
   | 'tasacion'
   | 'firma'
+  | 'revision'
   | 'registrar-garantia-tec'
   | 'registrar-garantia-veh'
   | 'pagar-cuota'
@@ -101,6 +105,34 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   /** Bumped when an MP payment confirms, to force MisPrestamosView to re-fetch. */
   const [paymentsRefreshKey, setPaymentsRefreshKey] = useState(0)
 
+  const [reviews, setReviews] = useState<ApplicationReview[]>([])
+  const [reviewOffline, setReviewOffline] = useState(false)
+  const seenKey = 'jemacash.reviewNotices.' + user.id
+  const [seen, setSeen] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(seenKey) ?? '[]') } catch { return [] }
+  })
+  const onSubmitted = useCallback(() => {
+    setResumableApp(null)
+    setActiveView('revision')
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    let version = 0
+    async function refresh() {
+      const request = ++version
+      try {
+        const next = await getReviews()
+        if (active && request === version) { setReviews(next); setReviewOffline(false) }
+      } catch { if (active && request === version) setReviewOffline(true) }
+    }
+    void refresh()
+    const stop = subscribeLive(refresh, connected => { if (!connected && active) setReviewOffline(true) })
+    return () => { active = false; stop() }
+  }, [user.id])
+
+  const decisions = reviews.filter(r => r.reviewed_at && !seen.includes(r.id))
+  const reviewsKey = reviews.filter(r => r.reviewed_at).map(r => r.id + r.status).join(',')
   const firstName = user.displayName.split(' ')[0] ?? user.displayName
 
   useEffect(() => {
@@ -234,7 +266,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
       ])
       if (ev.approved_amount != null) {
         const uploaded = new Set(docs.map(d => d.document_type))
-        const allDone = ['dni', 'pay_stub', 'utility_bill'].every(t => uploaded.has(t))
+        const allDone = (['dni', 'pay_stub', 'utility_bill'] as const).every(t => uploaded.has(t))
         setActiveView(allDone ? 'firma' : 'documentos')
         return
       }
@@ -308,14 +340,30 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
     )
   }
 
+  if (activeView === 'revision' && activeApplicationId) {
+    const review = reviews.find(r => r.id === activeApplicationId)
+    const decided = review?.reviewed_at || ['approved','rejected','disbursed','defaulted'].includes(review?.status ?? '')
+    const title = decided ? (review?.status === 'rejected' ? t('review.rejected') : t('review.approved')) : t('review.sent')
+    return <main className={reviewStyles.frm_page}>
+      <div className={reviewStyles.frm_main}>
+        <section className={reviewStyles.frm_success_panel} aria-live="polite">
+          <h1 className={reviewStyles.frm_success_title}>{title}</h1>
+          <p className={reviewStyles.frm_success_desc}>{decided ? review?.review_notes :
+            review?.reviewer_id ? t('review.assigned') : t('review.queued')}</p>
+          {!decided && <p>{t('review.wait')}</p>}
+          {reviewOffline && <p>{t('review.offline')}</p>}
+          <button className={reviewStyles.frm_finalize_btn} onClick={() => setActiveView('resumen')}>{t('review.back')}</button>
+        </section>
+      </div>
+    </main>
+  }
+
   if (activeView === 'firma') {
     return (
       <FirmaVerificacionView
         applicationId={activeApplicationId}
         approvedAmount={activeApprovedAmount}
-        onFinalize={() => {
-          setResumableApp(null); setActiveView('solicitudes')
-        }}
+        onSubmitted={onSubmitted}
         onCancelApp={() => {
           setActiveApplicationId(null); setResumableApp(null); setActiveView('solicitudes')
         }}
@@ -430,6 +478,15 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
         </header>
 
         <main className={styles.main}>
+          {decisions.map(r => <div key={r.id} role="status" className={reviewStyles.frm_success_time}>
+            <strong>JM-{r.id.slice(0, 6).toUpperCase()} · {r.status === 'rejected' ? t('review.rejected') : t('review.approved')}.</strong>
+            <span>{r.review_notes}</span>
+            <button type="button" onClick={() => {
+              const next = [...seen, r.id]
+              setSeen(next)
+              localStorage.setItem(seenKey, JSON.stringify(next))
+            }}>{t('review.dismiss')}</button>
+          </div>)}
           {mpReturnMsg && (
             <div
               role="alert"
@@ -457,7 +514,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             </div>
           )}
           {activeView === 'resumen' && (
-            <ResumenView
+            <ResumenView key={reviewsKey}
               firstName={firstName}
               onSolicitar={() => setActiveView('solicitar')}
               onGarantias={() => setActiveView('garantias')}
@@ -476,8 +533,9 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             />
           )}
           {activeView === 'solicitudes' && (
-            <MisSolicitudesView
+            <MisSolicitudesView key={reviewsKey}
               onDetalle={(app) => {
+                if (app.status === 'signed') { setActiveApplicationId(app.id); setActiveView('revision'); return }
                 setActiveApplication(app)
                 setActiveView('detalle-solicitud')
               }}

@@ -35,9 +35,14 @@ export async function cancelApplication(id: string): Promise<LoanApplication> {
   return api.patch<LoanApplication>(`/applications/${id}/cancel`)
 }
 
-// Provisional bypass — remove when real admin approval flow is implemented
-export async function approveBypass(id: string): Promise<LoanApplication> {
-  return api.patch<LoanApplication>(`/applications/${id}/approve-bypass`)
+export type ApplicationReview = Pick<LoanApplication, 'id' | 'status'> & {
+  reviewer_id: string | null
+  review_notes: string | null
+  reviewed_at: string | null
+}
+
+export function getReviews() {
+  return api.get<ApplicationReview[]>('/applications/reviews')
 }
 
 /**

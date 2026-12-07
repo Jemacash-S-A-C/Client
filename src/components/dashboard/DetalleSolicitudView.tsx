@@ -83,14 +83,14 @@ function buildTimeline(
     },
     {
       labelKey: 'detalle.timeline.aprobada',
-      date:  (['signed','approved','disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
+      date:  (['approved','disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? updated
         : tPending,
       state: app.status === 'rejected'
         ? 'rejected'
         : (['disbursed','defaulted'] as LoanApplication['status'][]).includes(app.status)
         ? 'done'
-        : (['signed','approved'] as LoanApplication['status'][]).includes(app.status)
+        : app.status === 'approved'
         ? 'active'
         : 'pending',
     },
@@ -462,9 +462,9 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
             )}
             {app.status === 'signed' && (
               <>
-                <p className={styles.action_hint}>{t('detalle.action.approvedHint')}</p>
+                <p className={styles.action_hint}>{t('detalle.action.signedHint')}</p>
                 <button type="button" className={styles.action_btn_success} disabled>
-                  <IconCheck /> {t('detalle.action.approvedBtn')}
+                  <IconCheck /> {t('detalle.action.signedBtn')}
                 </button>
               </>
             )}
@@ -476,7 +476,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue }: Props) {
                 </button>
                 <div className={styles.bypass_divider} />
                 <p className={styles.bypass_notice}>
-                  ⚠️ Solo disponible mientras el panel de agente no está implementado
+                  ⚠️ Confirmación provisional de la recogida física del equipo
                 </p>
                 <button
                   type="button"
