@@ -272,21 +272,26 @@
   padding: 1rem 1.5rem;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #8bc79d 0%, #78b98c 100%);
+  background: #0f753c;
   color: #fff;
   font-size: 1.12rem;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 16px 34px rgba(113, 185, 140, 0.34);
-  transition: opacity 0.15s, transform 0.15s;
+  transition: background-color 0.15s;
 }
 
 .primary_btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: #095e30;
+}
+
+.primary_btn:focus-visible {
+  outline: 3px solid #174a30;
+  outline-offset: 3px;
 }
 
 .primary_btn:disabled {
-  opacity: 0.45;
+  background: #e1e7e2;
+  color: #4c5950;
   cursor: not-allowed;
 }
 
