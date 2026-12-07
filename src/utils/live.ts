@@ -26,8 +26,11 @@ export function subscribeLive(onChange: () => void, onConnection?: (connected: b
           if (event.includes('data:')) onChange()
         }
       }
-    } catch { if (!controller.signal.aborted) onConnection?.(false) }
-    if (!controller.signal.aborted) retry = setTimeout(connect, 1500)
+    } catch { /* Reconnect after a failed stream or a clean disconnect. */ }
+    if (!controller.signal.aborted) {
+      onConnection?.(false)
+      retry = setTimeout(connect, 1500)
+    }
   }
   void connect()
   return () => { controller.abort(); clearTimeout(retry) }

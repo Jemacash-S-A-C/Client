@@ -1,3 +1,4 @@
+import { ReviewDecision } from './ReviewDecision'
 import { ApplicationProgress } from './ApplicationProgress'
 import { GuaranteeReturnButton } from './GuaranteeReturnButton'
 import { calcCuota, applicationRate, annualRatePercent } from '../../utils/loanTerms'
@@ -206,6 +207,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue, onReturned }: Pr
         {/* ══ Left column ══════════════════════════════════════════════════ */}
         <div className={styles.col_main}>
 
+          <ReviewDecision app={app} />
           <ApplicationProgress app={app} />
 
           {payments.length > 0 && (

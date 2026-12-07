@@ -34,6 +34,7 @@ export type LoanApplication = {
   guarantee_returned_at?: string | null
   paid_off_at?: string | null
   reviewer_id?: string | null
+  review_notes?: string | null
   reviewed_at?: string | null
   disbursed_at: string | null
   created_at: string

@@ -1,4 +1,4 @@
-import { ApplicationProgress } from '../components/dashboard/ApplicationProgress'
+import { ReviewWaitingView } from '../components/dashboard/ReviewWaitingView'
 import { getApplication, getReviews, type ApplicationReview } from '../services/application.service'
 import { subscribeLive } from '../utils/live'
 import reviewStyles from '../components/dashboard/FirmaVerificacionView.module.css'
@@ -107,6 +107,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
   const [paymentsRefreshKey, setPaymentsRefreshKey] = useState(0)
 
   const [reviews, setReviews] = useState<ApplicationReview[]>([])
+  const [reviewConnected, setReviewConnected] = useState(false)
   const [reviewOffline, setReviewOffline] = useState(false)
   const seenKey = 'jemacash.reviewNotices.' + user.id
   const [seen, setSeen] = useState<string[]>(() => {
@@ -128,7 +129,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
       } catch { if (active && request === version) setReviewOffline(true) }
     }
     void refresh()
-    const stop = subscribeLive(refresh, connected => { if (!connected && active) setReviewOffline(true) })
+    const stop = subscribeLive(refresh, connected => { if (active) { setReviewConnected(connected); if (!connected) setReviewOffline(true) } })
     return () => { active = false; stop() }
   }, [user.id])
 
@@ -357,23 +358,8 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
 
   if (activeView === 'revision' && activeApplicationId) {
     const review = reviews.find(r => r.id === activeApplicationId)
-    const decided = review?.reviewed_at || ['approved','rejected','disbursed','defaulted','awaiting_return','paid_off'].includes(review?.status ?? '')
-    const title = decided ? (review?.status === 'rejected' ? t('review.rejected') : t('review.approved')) : t('review.sent')
-    return <main className={reviewStyles.frm_page}>
-      <div className={reviewStyles.frm_main}>
-        <section className={reviewStyles.frm_success_panel} aria-live="polite">
-          <h1 className={reviewStyles.frm_success_title}>{title}</h1>
-          <p className={reviewStyles.frm_success_desc}>{decided ? review?.review_notes :
-            review?.reviewer_id ? t('review.assigned') : t('review.queued')}</p>
-          {!decided && !reviewOffline && review?.status === 'signed' && !review.reviewer_id && review.queue_position != null &&
-            <strong>{t('tracking.position', { count: review.queue_position })}</strong>}
-          {review && <ApplicationProgress app={review} />}
-          {!decided && <p>{t('review.wait')}</p>}
-          {reviewOffline && <p>{t('review.offline')}</p>}
-          <button className={reviewStyles.frm_finalize_btn} onClick={() => setActiveView('resumen')}>{t('review.back')}</button>
-        </section>
-      </div>
-    </main>
+    return <ReviewWaitingView id={activeApplicationId} review={review}
+      connected={reviewConnected} offline={reviewOffline} onBack={() => setActiveView('resumen')} />
   }
 
   if (activeView === 'firma') {
@@ -498,7 +484,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
         <main className={styles.main}>
           {decisions.map(r => <div key={r.id} role="status" className={reviewStyles.frm_success_time}>
             <strong>JM-{r.id.slice(0, 6).toUpperCase()} · {r.status === 'rejected' ? t('review.rejected') : t('review.approved')}.</strong>
-            <span>{r.review_notes}</span>
+            <span>{r.review_notes?.trim() || t(r.status === 'rejected' ? 'review.noReason' : 'review.noMessage')}</span>
             <button type="button" onClick={() => {
               const next = [...seen, r.id]
               setSeen(next)
