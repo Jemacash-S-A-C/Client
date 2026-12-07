@@ -1,4 +1,4 @@
-import { LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../utils/loanTerms'
+import { MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../utils/loanTerms'
 import { useEffect, useState } from "react";
 import personImg from "../assets/partner_logos/persona.png";
 import styles from "./Home.module.css";
@@ -6,7 +6,6 @@ import styles from "./Home.module.css";
 // ── Loan simulator constants (idénticos a SolicitarPrestamoView) ─────────────
 const TASA_MENSUAL = 0.0125
 const SIM_MIN = 100
-const SIM_MAX = 50000
 
 function calcCuota(monto: number, meses: LoanTerm): number {
   const r = TASA_MENSUAL
@@ -88,7 +87,7 @@ interface HomeProps {
 }
 
 function Home({ onRegister }: HomeProps) {
-  const [amount, setAmount] = useState(15000)
+  const [amount, setAmount] = useState(1500)
   const [plazo, setPlazo]   = useState<LoanTerm>(1)
 
   useEffect(() => {
@@ -96,8 +95,7 @@ function Home({ onRegister }: HomeProps) {
   }, [amount, plazo])
 
   const cuota    = calcCuota(amount, plazo)
-  const pct      = ((amount - SIM_MIN) / (SIM_MAX - SIM_MIN)) * 100
-  const dynStep  = SIM_MAX <= 1000 ? 10 : SIM_MAX <= 5000 ? 50 : SIM_MAX <= 20000 ? 100 : 500
+  const pct      = ((amount - SIM_MIN) / (MAX_LOAN_AMOUNT - SIM_MIN)) * 100
 
   return (
     <div className={styles.home_page}>
@@ -123,8 +121,8 @@ function Home({ onRegister }: HomeProps) {
             <input
               type="range"
               min={SIM_MIN}
-              max={SIM_MAX}
-              step={dynStep}
+              max={MAX_LOAN_AMOUNT}
+              step={50}
               value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
               aria-label="Monto de préstamo"
@@ -133,7 +131,7 @@ function Home({ onRegister }: HomeProps) {
             />
             <div className={styles.loan_slider_labels}>
               <span>S/ {SIM_MIN.toLocaleString("es-PE")}</span>
-              <span>S/ {SIM_MAX.toLocaleString("es-PE")}</span>
+              <span>S/ {MAX_LOAN_AMOUNT.toLocaleString("es-PE")}</span>
             </div>
 
             <div className={styles.loan_plazo_row}>

@@ -1,3 +1,4 @@
+import { MAX_LOAN_AMOUNT } from '../../utils/loanTerms'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconShield } from './icons'
@@ -149,7 +150,7 @@ export function TasacionResultadosView({
   const aiConfidence = guarantee?.ai_confidence ? Math.round(Number(guarantee.ai_confidence) * 100) : null
   const aiMarket = guarantee?.ai_market_value ? Number(guarantee.ai_market_value) : null
   const aiResale = guarantee?.ai_resale_value ? Number(guarantee.ai_resale_value) : null
-  const aiMaxLoan = guarantee?.ai_max_loan ? Number(guarantee.ai_max_loan) : null
+  const aiMaxLoan = guarantee?.ai_max_loan ? Math.min(MAX_LOAN_AMOUNT, Number(guarantee.ai_max_loan)) : null
   const aiVisualCondition = guarantee?.ai_visual_condition ?? null
 
   const visualConditionLabel: Record<string, string> = {

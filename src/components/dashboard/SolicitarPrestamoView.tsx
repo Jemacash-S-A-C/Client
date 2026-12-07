@@ -1,4 +1,4 @@
-import { LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
+import { MAX_LOAN_AMOUNT, LOAN_TERMS, isAvailableTerm, type LoanTerm } from '../../utils/loanTerms'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -16,7 +16,6 @@ import type { Guarantee } from '../../types/api.types'
 
 const TASA_MENSUAL = 0.0125
 const MIN_AMOUNT = 100
-const MAX_AMOUNT = 50000
 const SEGURO = 15
 
 function calcCuota(monto: number, meses: LoanTerm): number {
@@ -52,7 +51,7 @@ export function SolicitarPrestamoView({
 }) {
   const { t } = useTranslation()
   const { fmtMonthShort } = useLocaleFormat()
-  const [amount, setAmount] = useState(15000)
+  const [requestedAmount, setAmount] = useState(1500)
   const [plazo, setPlazo] = useState<LoanTerm>(1)
   const [selectedGuaranteeId, setSelectedGuaranteeId] = useState<string | null>(null)
   const [guarantees, setGuarantees] = useState<Guarantee[]>([])
@@ -68,7 +67,7 @@ export function SolicitarPrestamoView({
     if (!applicationId) return
     getApplication(applicationId)
       .then((app) => {
-        setAmount(Number(app.amount))
+        setAmount(Math.min(Number(app.amount), MAX_LOAN_AMOUNT))
         const months = Number(app.term_months)
         setPlazo(isAvailableTerm(months, Number(app.amount)) ? months : 3)
         if (app.guarantee_id) setDraftGuaranteeId(app.guarantee_id)
@@ -93,18 +92,10 @@ export function SolicitarPrestamoView({
 
   const selectedGuarantee = guarantees.find((g) => g.id === selectedGuaranteeId) ?? null
 
-  const dynamicMax = selectedGuarantee
-    ? Math.floor(Number(selectedGuarantee.ai_max_loan) || Number(selectedGuarantee.ai_resale_value) || Number(selectedGuarantee.estimated_value) || MAX_AMOUNT)
-    : MAX_AMOUNT
+  const guaranteeLimit = Number(selectedGuarantee?.ai_max_loan) || Number(selectedGuarantee?.ai_resale_value) || Number(selectedGuarantee?.estimated_value) || MAX_LOAN_AMOUNT
+  const dynamicMax = Math.min(MAX_LOAN_AMOUNT, Math.floor(guaranteeLimit))
   const dynamicMin = MIN_AMOUNT
-
-  useEffect(() => {
-    if (selectedGuarantee) {
-      const max = Math.floor(Number(selectedGuarantee.ai_max_loan) || Number(selectedGuarantee.ai_resale_value) || Number(selectedGuarantee.estimated_value) || MAX_AMOUNT)
-      if (amount > max) setAmount(max)
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedGuaranteeId])
+  const amount = Math.min(requestedAmount, dynamicMax)
 
   useEffect(() => {
     if (!isAvailableTerm(plazo, amount)) setPlazo(3)
@@ -114,7 +105,7 @@ export function SolicitarPrestamoView({
   const pct = dynamicMax > dynamicMin
     ? ((amount - dynamicMin) / (dynamicMax - dynamicMin)) * 100
     : 0
-  const dynamicStep = dynamicMax <= 1000 ? 10 : dynamicMax <= 5000 ? 50 : dynamicMax <= 20000 ? 100 : 500
+  const dynamicStep = dynamicMax <= 1000 ? 10 : 50
 
   const handleSubmit = async () => {
     setError(null)

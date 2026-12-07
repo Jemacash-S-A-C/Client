@@ -1,3 +1,4 @@
+import { MAX_LOAN_AMOUNT } from '../../utils/loanTerms'
 import { prepareValuationPhotos } from '../../utils/valuationPhotos'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -276,7 +277,9 @@ export function RegistrarGarantiaTecView({
   const _restoredAiResult = requiresAudit && _d?.auditFirst !== true ? null : (_d?.aiResult as AiValuationResult | undefined) ?? null
   const [aiState, setAiState]   = useState<AiState>(_restoredAiResult ? 'done' : 'idle')
   const [aiError, setAiError] = useState('')
-  const [aiResult, setAiResult] = useState<AiValuationResult | null>(_restoredAiResult)
+  const [aiResult, setAiResult] = useState<AiValuationResult | null>(() => _restoredAiResult && ({
+    ..._restoredAiResult, max_loan_pen: Math.min(_restoredAiResult.max_loan_pen, MAX_LOAN_AMOUNT),
+  }))
   const aiRef = useRef<{ cancelled: boolean; started: boolean }>({ cancelled: false, started: false })
   /** Specs snapshot used for the last successful valuation. Lets us reuse the
    *  cached result when nothing relevant changed, and detect when it did. */
