@@ -1,3 +1,4 @@
+import type { ApplicationReview } from '../../services/application.service'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from './Pagination'
@@ -58,10 +59,11 @@ function fmtAmount(n: number) {
 function shortId(id: string) { return `JM-${id.slice(0, 6).toUpperCase()}` }
 
 interface Props {
+  reviews: ApplicationReview[]
   onDetalle: (app: LoanApplication) => void
 }
 
-export function MisSolicitudesView({ onDetalle }: Props) {
+export function MisSolicitudesView({ onDetalle, reviews }: Props) {
   const { t } = useTranslation()
   const { fmtMonthShort } = useLocaleFormat()
   const [applications, setApplications] = useState<LoanApplication[]>([])
@@ -76,15 +78,13 @@ export function MisSolicitudesView({ onDetalle }: Props) {
       .finally(() => setLoading(false))
   }, [])
 
-  const active   = applications.filter(a => ['submitted','signed','approved','disbursed','awaiting_return'].includes(a.status))
-  const others   = applications.filter(a => ['paid_off','draft','rejected','defaulted'].includes(a.status))
+  const active   = applications.filter(a => a.status === 'signed')
 
   const ACTIVE_PER_PAGE  = 6
   const activeTotal      = Math.ceil(active.length / ACTIVE_PER_PAGE)
   const visibleActive    = active.slice(activePage * ACTIVE_PER_PAGE, (activePage + 1) * ACTIVE_PER_PAGE)
 
-  // Historial: todos (others primero, luego activos al fondo)
-  const histAll          = [...others, ...active]
+  const histAll          = applications.filter(a => a.status !== 'signed')
   const HIST_PER_PAGE    = 10
   const histTotal        = Math.ceil(histAll.length / HIST_PER_PAGE)
   const visibleHist      = histAll.slice(histPage * HIST_PER_PAGE, (histPage + 1) * HIST_PER_PAGE)
@@ -124,11 +124,13 @@ export function MisSolicitudesView({ onDetalle }: Props) {
           <div className={styles.sol_skel_card} />
           <div className={styles.sol_skel_card} />
         </div>
-      ) : active.length > 0 && (
+      ) : (
         <section className={styles.sol_section}>
           <h2 className={styles.section_title}>{t('solicitudes.active.title')}</h2>
+          {active.length === 0 && <p>{t('tracking.noLive')}</p>}
           <div className={styles.historial_grid}>
             {visibleActive.map(app => {
+              const review = reviews.find(r => r.id === app.id)
               const tone = STATUS_TONES[app.status]
               const cfg  = STATUS_CFG[app.status]
               const dateLabel = fmtMonthShort(app.created_at).toUpperCase()
@@ -153,7 +155,7 @@ export function MisSolicitudesView({ onDetalle }: Props) {
                       }`}
                       style={{ color: cfg.color, background: cfg.bg }}
                     >
-                      {t(STATUS_LABEL_KEYS[app.status])}
+                      {review?.reviewer_id ? t('tracking.review') : review?.queue_position ? t('tracking.position', { count: review.queue_position }) : t('tracking.queue')}
                     </span>
                   </div>
                   <strong className={styles.historial_name}>{t('solicitudes.loan.personal')}</strong>
@@ -172,15 +174,14 @@ export function MisSolicitudesView({ onDetalle }: Props) {
 
       {/* ── All applications ── */}
       <section className={styles.sol_section}>
-        <h2 className={styles.section_title}>{active.length > 0 ? t('solicitudes.history') : t('solicitudes.mySolicitudes')}</h2>
+        <h2 className={styles.section_title}>{t('solicitudes.history')}</h2>
 
         {loading ? (
           <p className={styles.sol_loading}>{t('solicitudes.loading')}</p>
-        ) : applications.length === 0 ? (
+        ) : histAll.length === 0 ? (
           <div className={styles.sol_empty}>
             <span className={styles.sol_empty_icon}><IconDocument /></span>
-            <strong>{t('solicitudes.empty.title')}</strong>
-            <p>{t('solicitudes.empty.desc')}</p>
+            <strong>{t('tracking.noHistory')}</strong>
           </div>
         ) : (
           <>

@@ -1,0 +1,10 @@
+.card { padding: 1.2rem; border: 1px solid #dee8df; background: white; border-radius: 1rem; }
+.card h2 { margin: 0 0 1rem; font-size: 1rem; }
+.card ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; }
+.card li { display: flex; align-items: flex-start; gap: .5rem; font-size: .85rem; color: #526359; }
+.marker { flex: 0 0 1.55rem; height: 1.55rem; display: grid; place-items: center; border-radius: 50%; background: #eff3ef; font-weight: 700; }
+.card [data-state="done"] .marker { background: #dbefe1; color: #116334; }
+.card [data-state="active"] { font-weight: 700; color: #0c6836; }
+.card [data-state="active"] .marker { background: #10763f; color: white; }
+.card [data-state="stopped"] .marker { background: #fae8e4; color: #91392a; }
+.card small { display: block; margin-top: .2rem; }

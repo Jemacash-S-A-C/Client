@@ -1,3 +1,4 @@
+import { ApplicationProgress } from '../components/dashboard/ApplicationProgress'
 import { getApplication, getReviews, type ApplicationReview } from '../services/application.service'
 import { subscribeLive } from '../utils/live'
 import reviewStyles from '../components/dashboard/FirmaVerificacionView.module.css'
@@ -356,7 +357,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
 
   if (activeView === 'revision' && activeApplicationId) {
     const review = reviews.find(r => r.id === activeApplicationId)
-    const decided = review?.reviewed_at || ['approved','rejected','disbursed','defaulted'].includes(review?.status ?? '')
+    const decided = review?.reviewed_at || ['approved','rejected','disbursed','defaulted','awaiting_return','paid_off'].includes(review?.status ?? '')
     const title = decided ? (review?.status === 'rejected' ? t('review.rejected') : t('review.approved')) : t('review.sent')
     return <main className={reviewStyles.frm_page}>
       <div className={reviewStyles.frm_main}>
@@ -364,6 +365,9 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
           <h1 className={reviewStyles.frm_success_title}>{title}</h1>
           <p className={reviewStyles.frm_success_desc}>{decided ? review?.review_notes :
             review?.reviewer_id ? t('review.assigned') : t('review.queued')}</p>
+          {!decided && !reviewOffline && review?.status === 'signed' && !review.reviewer_id && review.queue_position != null &&
+            <strong>{t('tracking.position', { count: review.queue_position })}</strong>}
+          {review && <ApplicationProgress app={review} />}
           {!decided && <p>{t('review.wait')}</p>}
           {reviewOffline && <p>{t('review.offline')}</p>}
           <button className={reviewStyles.frm_finalize_btn} onClick={() => setActiveView('resumen')}>{t('review.back')}</button>
@@ -547,7 +551,7 @@ export default function UserDashboard({ user, onLogout, onUserUpdate }: UserDash
             />
           )}
           {activeView === 'solicitudes' && (
-            <MisSolicitudesView key={reviewsKey}
+            <MisSolicitudesView reviews={reviews} key={reviews.map(r => r.id + r.status).join(',')}
               onDetalle={(app) => {
                 if (app.status === 'signed') { setActiveApplicationId(app.id); setActiveView('revision'); return }
                 setActiveApplication(app)

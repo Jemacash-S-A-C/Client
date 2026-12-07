@@ -36,6 +36,7 @@ export async function cancelApplication(id: string): Promise<LoanApplication> {
 }
 
 export type ApplicationReview = Pick<LoanApplication, 'id' | 'status' | 'guarantee_id'> & {
+  queue_position: number | null
   reviewer_id: string | null
   review_notes: string | null
   reviewed_at: string | null

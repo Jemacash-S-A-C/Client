@@ -1,3 +1,4 @@
+import { ApplicationProgress } from './ApplicationProgress'
 import { GuaranteeReturnButton } from './GuaranteeReturnButton'
 import { calcCuota, applicationRate, annualRatePercent } from '../../utils/loanTerms'
 import { useEffect, useState } from 'react'
@@ -56,59 +57,6 @@ const STATUS_CFG_KEYS = {
 
 // ── Timeline builder ──────────────────────────────────────────────────────────
 
-interface TimelineStep {
-  labelKey: string
-  date:     string
-  state:    'done' | 'active' | 'pending' | 'rejected'
-}
-
-function buildTimeline(
-  app: LoanApplication,
-  tPending: string,
-  fmtLong: (d: Date | string) => string,
-): TimelineStep[] {
-  const created = fmtLong(app.created_at)
-  const approved = fmtLong(app.reviewed_at ?? app.disbursed_at ?? app.updated_at)
-  const disbursed = fmtLong(app.disbursed_at ?? app.updated_at)
-
-  // 3-step timeline — the loan flow (documents → valuation → signing) is fully
-  // automated and completes within minutes, so it's folded into "Enviada".
-  // 0 Enviada               → done once submitted/beyond
-  // 1 Aprobada              → active on signed/approved; done on disbursed/defaulted; rejected on rejected
-  // 2 Recogida y desembolso → done on disbursed/defaulted
-
-  const submittedPlus = (['submitted','signed','approved','disbursed','awaiting_return','paid_off','defaulted','rejected'] as LoanApplication['status'][])
-
-  return [
-    {
-      labelKey: 'detalle.timeline.enviada',
-      date:  created,
-      state: submittedPlus.includes(app.status) ? 'done' : 'active',
-    },
-    {
-      labelKey: 'detalle.timeline.aprobada',
-      date:  (['approved','disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? approved
-        : tPending,
-      state: app.status === 'rejected'
-        ? 'rejected'
-        : (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? 'done'
-        : app.status === 'approved'
-        ? 'active'
-        : 'pending',
-    },
-    {
-      labelKey: 'detalle.timeline.desembolso',
-      date:  (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? disbursed
-        : tPending,
-      state: (['disbursed','awaiting_return','paid_off','defaulted'] as LoanApplication['status'][]).includes(app.status)
-        ? 'done'
-        : 'pending',
-    },
-  ]
-}
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -168,7 +116,7 @@ interface Props {
 
 export function DetalleSolicitudView({ app, onBack, onContinue, onReturned }: Props) {
   const { t } = useTranslation()
-  const { fmtLong, fmtShort } = useLocaleFormat()
+  const { fmtShort } = useLocaleFormat()
   const [evaluation,    setEvaluation]    = useState<Evaluation | null>(null)
   const [payments,      setPayments]      = useState<Payment[]>([])
   const [appDocs,       setAppDocs]       = useState<LoanDocument[]>([])
@@ -194,10 +142,6 @@ export function DetalleSolicitudView({ app, onBack, onContinue, onReturned }: Pr
   }, [app.id, app.status])
 
   const statusCfgKey = STATUS_CFG_KEYS[app.status] ?? STATUS_CFG_KEYS.submitted
-  const timeline     = buildTimeline(app, t('detalle.timeline.pending'), fmtLong)
-  if (app.paid_off_at) timeline.push({ labelKey: app.guarantee_id ? 'loan.paidInFull' : 'loan.finished', date: fmtLong(app.paid_off_at), state: 'done' })
-  if (app.status === 'awaiting_return') timeline.push({ labelKey: 'loan.awaitingReturn', date: t('detalle.timeline.pending'), state: 'active' })
-  if (app.guarantee_returned_at) timeline.push({ labelKey: 'loan.finished', date: fmtLong(app.guarantee_returned_at), state: 'done' })
   const guarantee    = app.guarantee ?? null
 
   const loanAmount  = evaluation?.approved_amount != null
@@ -262,32 +206,7 @@ export function DetalleSolicitudView({ app, onBack, onContinue, onReturned }: Pr
         {/* ══ Left column ══════════════════════════════════════════════════ */}
         <div className={styles.col_main}>
 
-          {/* ── Timeline ── */}
-          <div className={styles.section}>
-            <h2 className={styles.section_title}>{t('detalle.progress')}</h2>
-            <div className={styles.timeline_card}>
-              <div className={styles.timeline}>
-                {timeline.map((step, i) => (
-                  <div key={step.labelKey} className={styles.tl_step}>
-                    <div className={styles.tl_connector}>
-                      <div className={`${styles.tl_node} ${styles[`tl_node_${step.state}`]}`}>
-                        {step.state === 'done'     && <IconCheck />}
-                        {step.state === 'rejected' && <IconWarning />}
-                        {(step.state === 'active' || step.state === 'pending') && <span>{i + 1}</span>}
-                      </div>
-                      {i < timeline.length - 1 && (
-                        <div className={`${styles.tl_line} ${step.state === 'done' ? styles.tl_line_done : styles.tl_line_pending}`} />
-                      )}
-                    </div>
-                    <div className={styles.tl_label}>
-                      <strong className={styles[`tl_text_${step.state}`]}>{t(step.labelKey)}</strong>
-                      <span>{step.date}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <ApplicationProgress app={app} />
 
           {payments.length > 0 && (
             <div className={styles.section}>
